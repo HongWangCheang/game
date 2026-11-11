@@ -1,0 +1,315 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const path = require('node:path');
+
+const projectScript = path.join(__dirname,'../dist/summer-scene.js');
+const script = fs.readFileSync(fs.existsSync(projectScript) ? projectScript : path.join(__dirname,'summer-scene.js'),'utf8')
+  .replaceAll('import.meta.url',JSON.stringify('http://localhost/summer-scene.js'));
+const flush = () => new Promise(resolve=>setImmediate(resolve));
+
+function fixture({status='idle',season='summer',reduced=false}={}) {
+  const listeners=new Map(),mediaListeners=[],windowListeners=new Map(),raf=new Map(),requests=[],draws=[],warnings=[];
+  let now=1000,nextRaf=1,nextCanvas=1,rotations=0;
+  const forest={dataset:{state:status,season}};
+  const mount={dataset:{},clientWidth:720,clientHeight:480,children:[],appendChild(node){this.children.push(node);}};
+  const dimensions={beach:[1600,1200],sleep:[1600,1200],awake:[1600,1200],wake:[4800,2400]};
+  const identify=url=>url.includes('summer-beach')?'beach':url.includes('seal-awake')?'awake':url.includes('seal-wake')?'wake':/seal-(?:roll|lids)/.test(url)?'legacy':'sleep';
+  class MockImage {
+    set src(url){this.kind=identify(url);this.url=url;this.done=false;requests.push(this);}
+    get src(){return this.url;}
+  }
+  function makeCanvas() {
+    const canvas={id:nextCanvas++,width:1,height:1,events:new Map(),setAttribute(){},setPointerCapture(){},addEventListener(name,fn){this.events.set(name,fn);}};
+    const ctx={globalAlpha:1,globalCompositeOperation:'source-over',stack:[],
+      clearRect(){},setTransform(){},translate(){},scale(x,y){this.currentScale=[x,y];},rotate(){rotations++;},
+      save(){this.stack.push([this.globalAlpha,this.globalCompositeOperation]);},
+      restore(){[this.globalAlpha,this.globalCompositeOperation]=this.stack.pop();},
+      drawImage(image,...args){draws.push({canvas:canvas.id,asset:image.kind||`canvas-${image.id}`,args,scale:this.currentScale,alpha:this.globalAlpha,operation:this.globalCompositeOperation});}
+    };
+    canvas.getContext=()=>ctx;
+    return canvas;
+  }
+  const media={matches:reduced,addEventListener(_name,fn){mediaListeners.push(fn);}};
+  const document={hidden:false,
+    getElementById(id){if(id==='forest')return forest;if(id==='world-summer')return mount;throw new Error(`Unexpected UI access: ${id}`);},
+    createElement(type){assert.equal(type,'canvas');return makeCanvas();},
+    addEventListener(name,fn){if(!listeners.has(name))listeners.set(name,[]);listeners.get(name).push(fn);}
+  };
+  const window={devicePixelRatio:1.5,matchMedia:()=>media,addEventListener(name,fn){windowListeners.set(name,fn);}};
+  const sandbox={document,window,Image:MockImage,URL,Promise,Math,Number,String,Boolean,Object,Error,
+    console:{warn(...args){warnings.push(args);}},
+    ResizeObserver:class{constructor(fn){this.fn=fn;}observe(){}},
+    requestAnimationFrame(fn){const id=nextRaf++;raf.set(id,fn);return id;},cancelAnimationFrame(id){raf.delete(id);},
+    localStorage:{getItem(){throw new Error('Scene must not read storage');},setItem(){throw new Error('Scene must not write storage');}}
+  };
+  vm.runInNewContext(script,sandbox,{filename:'summer-scene.js'});
+  const emit=(name,detail)=>{for(const listener of listeners.get(name)||[])listener({detail});};
+  const load=(kind,{fail=false,size}={})=>{
+    const pending=requests.filter(image=>image.kind===kind&&!image.done);
+    assert.ok(pending.length,`No pending ${kind} request`);
+    for(const image of pending){image.done=true;if(fail)image.onerror(new Error('fixture load failure'));else{[image.naturalWidth,image.naturalHeight]=size||dimensions[kind];image.onload();}}
+  };
+  const step=(ms=25)=>{now+=ms;const pending=[...raf.values()];raf.clear();for(const cb of pending)cb(now);};
+  const advance=ms=>{for(let elapsed=0;elapsed<ms;elapsed+=25)step(25);};
+  return {forest,mount,draws,requests,warnings,media,raf,load,advance,step,
+    setState(value){forest.dataset.state=value;emit('study:state',{status:value});},
+    setSeason(value){forest.dataset.season=value;emit('season:change',{season:value});},
+    setHidden(value){document.hidden=value;emit('visibilitychange');},
+    setReduced(value){media.matches=value;for(const fn of mediaListeners)fn({matches:value});},
+    resize(w,h){mount.clientWidth=w;mount.clientHeight=h;windowListeners.get('resize')?.();},
+    rotations:()=>rotations
+  };
+}
+
+async function baseReady(f) {
+  f.load('beach');
+  f.load('sleep');
+  await flush();
+  assert.equal(f.mount.dataset.ready,'true');
+}
+
+async function allReady(f) {
+  await baseReady(f);
+  f.load('awake');
+  f.load('wake');
+  await flush();
+  assert.equal(f.mount.dataset.poseAssetStatus,'ready');
+  assert.equal(f.mount.dataset.wakeAnimationStatus,'ready');
+}
+
+const tests=[];
+const test=(name,run)=>tests.push([name,run]);
+
+test('start and pause play full transparent wake frames at the same position',async()=>{
+  const f=fixture();
+  await allReady(f);
+  f.advance(400);
+  f.resize(720,480);
+  const resting=f.draws.at(-1);
+  assert.equal(resting.asset,'sleep');
+  f.setState('running');
+  assert.equal(f.mount.dataset.wakeFrame,'0');
+  f.advance(375);
+  assert.equal(f.mount.dataset.pose,'opening');
+  const [background,sprite]=f.draws.slice(-2);
+  assert.equal(background.asset,'beach');
+  assert.equal(sprite.asset,'wake');
+  const frameIndex=Number(f.mount.dataset.wakeFrame);
+  assert.ok(frameIndex>=6&&frameIndex<23);
+  assert.deepEqual(sprite.args.slice(0,4),[(frameIndex%6)*800,Math.floor(frameIndex/6)*600,800,600]);
+  assert.deepEqual(sprite.args.slice(4),resting.args);
+  assert.equal(sprite.alpha,1);
+  assert.equal(sprite.operation,'source-over');
+  f.advance(500);
+  assert.equal(f.mount.dataset.pose,'awake');
+  assert.equal(f.mount.dataset.wakeFrame,'23');
+  assert.equal(f.draws.at(-1).asset,'awake');
+  assert.deepEqual(f.draws.at(-1).args,resting.args);
+  f.setState('paused');
+  f.advance(175);
+  assert.equal(f.mount.dataset.pose,'closing');
+  f.advance(425);
+  assert.equal(f.mount.dataset.pose,'sleeping');
+  assert.equal(f.draws.at(-1).asset,'sleep');
+  assert.deepEqual(f.requests.map(request=>request.kind),['beach','sleep','awake','wake']);
+  assert.ok(f.draws.every(call=>call.asset!=='legacy'));
+  assert.equal(f.rotations(),0);
+});
+
+test('rapid pause and resume reverse the wake animation from the current frame',async()=>{
+  const f=fixture();
+  await allReady(f);
+  f.setState('running');
+  f.advance(175);
+  const initial=Number(f.mount.dataset.wakeFrame);
+  assert.ok(initial>1&&initial<23);
+  f.setState('paused');
+  assert.equal(Number(f.mount.dataset.wakeFrame),initial);
+  f.advance(25);
+  const retreat=Number(f.mount.dataset.wakeFrame);
+  assert.ok(retreat<initial&&retreat>0);
+  f.setState('running');
+  assert.equal(Number(f.mount.dataset.wakeFrame),retreat);
+  f.advance(875);
+  assert.equal(f.mount.dataset.pose,'awake');
+});
+
+test('a reloaded running timer opens the eyes as soon as the still is ready',async()=>{
+  const f=fixture({status:'running'});
+  await allReady(f);
+  assert.equal(f.mount.dataset.pose,'awake');
+  assert.equal(f.draws.at(-1).asset,'awake');
+  f.advance(300);
+  assert.ok(f.draws.every(call=>call.asset!=='wake'));
+});
+
+test('a late awake still follows the latest timer state',async()=>{
+  const f=fixture();
+  await baseReady(f);
+  f.setState('running');
+  assert.equal(f.mount.dataset.pose,'sleeping');
+  f.setState('paused');
+  f.setState('running');
+  f.load('awake');
+  await flush();
+  assert.equal(f.mount.dataset.pose,'awake');
+  assert.equal(f.requests.filter(request=>request.kind==='awake').length,1);
+});
+
+test('pausing before the awake still loads leaves the eyes closed after loading',async()=>{
+  const f=fixture({status:'running'});
+  await baseReady(f);
+  f.setState('paused');
+  f.load('awake');
+  await flush();
+  assert.equal(f.mount.dataset.pose,'sleeping');
+  assert.ok(f.draws.every(call=>call.asset!=='awake'));
+});
+
+test('a late wake atlas does not replay a transition that already settled',async()=>{
+  const f=fixture();
+  await baseReady(f);
+  f.load('awake');
+  await flush();
+  f.setState('running');
+  assert.equal(f.mount.dataset.pose,'awake');
+  f.load('wake');
+  await flush();
+  f.advance(300);
+  assert.ok(f.draws.every(call=>call.asset!=='wake'));
+  f.setState('paused');
+  f.advance(75);
+  assert.equal(f.mount.dataset.pose,'closing');
+});
+
+test('hidden pages stop drawing and restore the latest wake state',async()=>{
+  const f=fixture();
+  await allReady(f);
+  f.setState('running');
+  f.setHidden(true);
+  assert.equal(f.raf.size,0);
+  const count=f.draws.length;
+  f.setState('paused');
+  f.advance(2000);
+  assert.equal(f.draws.length,count);
+  f.setHidden(false);
+  assert.equal(f.mount.dataset.pose,'sleeping');
+  assert.equal(f.draws.at(-1).asset,'sleep');
+});
+
+test('other seasons neither load summer assets nor render and returning shows the current resting pose',async()=>{
+  const f=fixture({season:'spring'});
+  f.setState('running');
+  assert.equal(f.requests.length,0);
+  f.setSeason('summer');
+  await allReady(f);
+  assert.equal(f.mount.dataset.pose,'awake');
+  f.setSeason('winter');
+  f.setState('paused');
+  const count=f.draws.length;
+  assert.equal(f.raf.size,0);
+  f.advance(1500);
+  assert.equal(f.draws.length,count);
+  f.setSeason('summer');
+  assert.equal(f.mount.dataset.pose,'sleeping');
+});
+
+test('reduced motion still switches stills without an animation loop',async()=>{
+  const f=fixture({reduced:true});
+  await allReady(f);
+  assert.equal(f.raf.size,0);
+  f.setState('running');
+  assert.equal(f.mount.dataset.pose,'awake');
+  f.setState('paused');
+  assert.equal(f.mount.dataset.pose,'sleeping');
+  assert.equal(f.raf.size,0);
+});
+
+test('changing reduced motion stops and resumes breathing without changing the active still',async()=>{
+  const f=fixture();
+  await allReady(f);
+  f.setState('running');
+  f.advance(75);
+  assert.equal(f.mount.dataset.pose,'opening');
+  f.setReduced(true);
+  assert.equal(f.mount.dataset.pose,'awake');
+  assert.equal(f.raf.size,0);
+  f.setReduced(false);
+  assert.equal(f.mount.dataset.pose,'awake');
+  assert.ok(f.raf.size>0);
+});
+
+test('a failed awake still keeps the sleeping pose and retries on the next start',async()=>{
+  const f=fixture();
+  await baseReady(f);
+  f.setState('running');
+  f.load('awake',{fail:true});
+  await flush();
+  assert.equal(f.mount.dataset.pose,'sleeping');
+  assert.equal(f.mount.dataset.poseAssetStatus,'failed');
+  assert.equal(f.mount.dataset.ready,'true');
+  const count=f.requests.length;
+  f.setState('running');
+  assert.equal(f.requests.length,count);
+  f.setState('paused');
+  f.setState('running');
+  assert.equal(f.requests.length,count+1);
+  f.load('awake');
+  await flush();
+  assert.equal(f.mount.dataset.pose,'awake');
+});
+
+test('a missing wake atlas still switches the endpoint stills',async()=>{
+  const f=fixture();
+  await baseReady(f);
+  f.load('awake');
+  f.load('wake',{fail:true});
+  await flush();
+  assert.equal(f.mount.dataset.poseAssetStatus,'ready');
+  assert.equal(f.mount.dataset.wakeAnimationStatus,'failed');
+  f.setState('running');
+  assert.equal(f.mount.dataset.pose,'awake');
+  f.setState('paused');
+  assert.equal(f.mount.dataset.pose,'sleeping');
+  assert.ok(f.draws.every(call=>call.asset!=='wake'));
+});
+
+test('base image failure keeps fallback and can recover on a later summer visit',async()=>{
+  const f=fixture();
+  f.load('beach',{fail:true});
+  f.load('sleep');
+  await flush();
+  assert.equal(f.mount.dataset.ready,'false');
+  assert.equal(f.raf.size,0);
+  f.setSeason('autumn');
+  f.setSeason('summer');
+  await baseReady(f);
+});
+
+test('narrow layouts fit the seal and paint one still over the beach',async()=>{
+  const f=fixture();
+  await allReady(f);
+  f.resize(320,485);
+  assert.ok(Number(f.mount.dataset.subjectScale)<1);
+  f.setState('running');
+  f.advance(900);
+  const start=f.draws.length;
+  f.advance(150);
+  const awakeDraws=f.draws.slice(start);
+  assert.ok(awakeDraws.some(call=>call.asset==='awake'));
+  assert.ok(awakeDraws.every((call,index)=>index%2===0
+    ? call.asset==='beach'
+    : call.asset==='awake'&&call.args.length===4&&call.operation==='source-over'&&call.alpha===1));
+});
+
+(async()=>{
+  let failed=0;
+  for(const [name,run] of tests){
+    try{await run();console.log(`PASS ${name}`);}
+    catch(error){failed++;console.error(`FAIL ${name}
+${error.stack}`);}
+  }
+  if(failed)process.exitCode=1;
+  else console.log(`${tests.length} summer scene behavior tests passed.`);
+})();
