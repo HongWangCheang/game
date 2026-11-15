@@ -9,7 +9,7 @@ const script = fs.readFileSync(fs.existsSync(projectScript) ? projectScript : pa
 const flush = () => new Promise(resolve=>setImmediate(resolve));
 
 function fixture({status='idle',season='summer',reduced=false}={}) {
-  const listeners=new Map(),mediaListeners=[],windowListeners=new Map(),raf=new Map(),requests=[],draws=[],warnings=[];
+  const listeners=new Map(),mediaListeners=[],windowListeners=new Map(),raf=new Map(),requests=[],draws=[],warnings=[],videos=[];
   let now=1000,nextRaf=1,nextCanvas=1,rotations=0;
   const forest={dataset:{state:status,season}};
   const mount={dataset:{},clientWidth:720,clientHeight:480,children:[],appendChild(node){this.children.push(node);}};
@@ -19,13 +19,50 @@ function fixture({status='idle',season='summer',reduced=false}={}) {
     set src(url){this.kind=identify(url);this.url=url;this.done=false;requests.push(this);}
     get src(){return this.url;}
   }
+  function makeVideo() {
+    const events=new Map(), attempts=[];
+    const video={
+      kind:'surf',readyState:0,paused:true,playing:false,currentTime:0,pauseCount:0,attempts,
+      addEventListener(name,handler){events.set(name,handler);},
+      emit(name){events.get(name)?.();},
+      play(){
+        this.paused=false;
+        return new Promise((resolve,reject)=>attempts.push({resolve,reject}));
+      },
+      pause(){
+        this.paused=true;
+        this.playing=false;
+        this.pauseCount++;
+        attempts.at(-1)?.reject(new Error('play interrupted by pause'));
+      },
+      load({fail=false,size=[960,432]}={}){
+        if(fail){this.emit('error');return;}
+        [this.videoWidth,this.videoHeight]=size;
+        this.readyState=2;
+        this.emit('loadedmetadata');
+      },
+      start(){
+        assert.ok(this.readyState>=2);
+        this.paused=false;
+        this.playing=true;
+        this.emit('playing');
+        attempts.at(-1).resolve();
+      },
+      rejectPlay(){
+        this.paused=true;
+        attempts.at(-1).reject(new Error('autoplay blocked'));
+      }
+    };
+    videos.push(video);
+    return video;
+  }
   function makeCanvas() {
     const canvas={id:nextCanvas++,width:1,height:1,events:new Map(),setAttribute(){},setPointerCapture(){},addEventListener(name,fn){this.events.set(name,fn);}};
     const ctx={globalAlpha:1,globalCompositeOperation:'source-over',stack:[],
       clearRect(){},setTransform(){},translate(){},scale(x,y){this.currentScale=[x,y];},rotate(){rotations++;},
       save(){this.stack.push([this.globalAlpha,this.globalCompositeOperation]);},
       restore(){[this.globalAlpha,this.globalCompositeOperation]=this.stack.pop();},
-      drawImage(image,...args){draws.push({canvas:canvas.id,asset:image.kind||`canvas-${image.id}`,args,scale:this.currentScale,alpha:this.globalAlpha,operation:this.globalCompositeOperation});}
+      drawImage(image,...args){draws.push({canvas:canvas.id,asset:image.kind||`canvas-${image.id}`,args,scale:this.currentScale,alpha:this.globalAlpha,operation:this.globalCompositeOperation,time:image.currentTime});}
     };
     canvas.getContext=()=>ctx;
     return canvas;
@@ -33,7 +70,7 @@ function fixture({status='idle',season='summer',reduced=false}={}) {
   const media={matches:reduced,addEventListener(_name,fn){mediaListeners.push(fn);}};
   const document={hidden:false,
     getElementById(id){if(id==='forest')return forest;if(id==='world-summer')return mount;throw new Error(`Unexpected UI access: ${id}`);},
-    createElement(type){assert.equal(type,'canvas');return makeCanvas();},
+    createElement(type){if(type==='video')return makeVideo();assert.equal(type,'canvas');return makeCanvas();},
     addEventListener(name,fn){if(!listeners.has(name))listeners.set(name,[]);listeners.get(name).push(fn);}
   };
   const window={devicePixelRatio:1.5,matchMedia:()=>media,addEventListener(name,fn){windowListeners.set(name,fn);}};
@@ -50,9 +87,17 @@ function fixture({status='idle',season='summer',reduced=false}={}) {
     assert.ok(pending.length,`No pending ${kind} request`);
     for(const image of pending){image.done=true;if(fail)image.onerror(new Error('fixture load failure'));else{[image.naturalWidth,image.naturalHeight]=size||dimensions[kind];image.onload();}}
   };
-  const step=(ms=25)=>{now+=ms;const pending=[...raf.values()];raf.clear();for(const cb of pending)cb(now);};
+  const step=(ms=25)=>{
+    now+=ms;
+    for(const video of videos){
+      if(video.playing&&!video.paused) video.currentTime=(video.currentTime+ms/1000)%5.2;
+    }
+    const pending=[...raf.values()];
+    raf.clear();
+    for(const cb of pending)cb(now);
+  };
   const advance=ms=>{for(let elapsed=0;elapsed<ms;elapsed+=25)step(25);};
-  return {forest,mount,draws,requests,warnings,media,raf,load,advance,step,
+  return {forest,mount,draws,requests,warnings,media,raf,load,advance,step,videos,
     setState(value){forest.dataset.state=value;emit('study:state',{status:value});},
     setSeason(value){forest.dataset.season=value;emit('season:change',{season:value});},
     setHidden(value){document.hidden=value;emit('visibilitychange');},
@@ -92,7 +137,7 @@ test('start and pause play full transparent wake frames at the same position',as
   assert.equal(f.mount.dataset.wakeFrame,'0');
   f.advance(375);
   assert.equal(f.mount.dataset.pose,'opening');
-  const [background,sprite]=f.draws.slice(-2);
+  const [background,sprite]=f.draws.filter(call=>call.canvas===1&&!call.asset.startsWith('canvas-')).slice(-2);
   assert.equal(background.asset,'beach');
   assert.equal(sprite.asset,'wake');
   const frameIndex=Number(f.mount.dataset.wakeFrame);
@@ -133,6 +178,135 @@ test('rapid pause and resume reverse the wake animation from the current frame',
   assert.equal(Number(f.mount.dataset.wakeFrame),retreat);
   f.advance(875);
   assert.equal(f.mount.dataset.pose,'awake');
+});
+
+test('the shore film plays only during visible summer study and freezes on pause',async()=>{
+  const f=fixture();
+  await allReady(f);
+  f.advance(200);
+  assert.equal(f.videos.length,0);
+  assert.deepEqual(f.draws.slice(-2).map(call=>call.asset),['beach','sleep']);
+
+  f.setState('running');
+  const [video]=f.videos;
+  assert.match(video.src,/summer-filmed-shore\.mp4\?v=natural-shore$/);
+  assert.ok(video.muted&&video.defaultMuted&&video.loop&&video.playsInline);
+  assert.equal(video.attempts.length,1);
+  f.setState('running');
+  assert.equal(video.attempts.length,1);
+  f.advance(125);
+  assert.ok(f.draws.every(call=>call.asset!=='surf'));
+  video.load();
+  video.start();
+  f.advance(200);
+  const [background,surf,seal]=f.draws.slice(-3);
+  assert.equal(background.asset,'beach');
+  assert.equal(surf.asset,'surf');
+  assert.equal(seal.asset,'wake');
+  const [x,y,width,height]=background.args;
+  assert.deepEqual(surf.args,[x,y+height*248/1200,width,height*720/1200]);
+  assert.equal(surf.alpha,1);
+  assert.ok(surf.time>0);
+
+  f.setState('paused');
+  assert.equal(video.paused,true);
+  const frozen=video.currentTime;
+  f.advance(700);
+  assert.equal(video.currentTime,frozen);
+  assert.equal(f.draws.at(-2).asset,'surf');
+  assert.equal(f.draws.at(-2).time,frozen);
+  assert.equal(f.mount.dataset.pose,'sleeping');
+  f.setState('running');
+  assert.equal(video.attempts.length,2);
+  video.start();
+  f.advance(200);
+  assert.ok(video.currentTime>frozen);
+
+  f.setHidden(true);
+  assert.equal(video.paused,true);
+  assert.equal(f.mount.dataset.surfStatus,'paused');
+  const hiddenDrawCount=f.draws.length;
+  f.advance(200);
+  assert.equal(f.draws.length,hiddenDrawCount);
+  f.setHidden(false);
+  assert.equal(video.attempts.length,3);
+  video.start();
+  f.resize(0,0);
+  assert.equal(video.paused,true);
+  f.resize(720,480);
+  assert.equal(video.attempts.length,4);
+  video.start();
+  f.setSeason('winter');
+  assert.equal(video.paused,true);
+  f.setSeason('summer');
+  assert.equal(video.attempts.length,5);
+  video.start();
+  f.setReduced(true);
+  assert.equal(video.paused,true);
+  assert.equal(f.raf.size,0);
+  assert.deepEqual(f.draws.slice(-2).map(call=>call.asset),['beach','awake']);
+  f.setReduced(false);
+  assert.equal(video.attempts.length,6);
+  video.start();
+  await flush();
+  assert.equal(video.paused,false);
+  assert.equal(f.videos.length,1);
+});
+
+test('pausing a pending first play leaves the original beach visible',async()=>{
+  const f=fixture();
+  await allReady(f);
+  f.setState('running');
+  const [video]=f.videos;
+  f.setState('paused');
+  video.load();
+  // A queued playing event can arrive after the timer has paused.
+  video.start();
+  await flush();
+  f.advance(200);
+  assert.equal(video.paused,true);
+  assert.ok(f.draws.every(call=>call.asset!=='surf'));
+
+  f.setState('running');
+  assert.equal(video.attempts.length,2);
+  video.start();
+  await flush();
+  assert.equal(f.draws.at(-2).asset,'surf');
+  assert.equal(video.paused,false);
+});
+
+test('missing or incompatible shore media leaves the beach and seal available',async()=>{
+  for(const options of [{fail:true},{size:[800,450]}]){
+    const f=fixture({status:'running'});
+    await allReady(f);
+    const [video]=f.videos;
+    video.load(options);
+    await flush();
+    f.advance(400);
+    assert.equal(video.paused,true);
+    assert.equal(f.mount.dataset.surfStatus,'fallback');
+    assert.equal(f.mount.dataset.ready,'true');
+    assert.deepEqual(f.draws.slice(-2).map(call=>call.asset),['beach','awake']);
+  }
+});
+
+test('a blocked autoplay request can recover on a later study start',async()=>{
+  const f=fixture({status:'running'});
+  await allReady(f);
+  const [video]=f.videos;
+  video.load();
+  video.rejectPlay();
+  await flush();
+  assert.equal(f.mount.dataset.surfStatus,'fallback');
+  assert.deepEqual(f.draws.slice(-2).map(call=>call.asset),['beach','awake']);
+
+  f.setState('paused');
+  f.setState('running');
+  assert.equal(video.attempts.length,2);
+  video.start();
+  await flush();
+  assert.equal(f.mount.dataset.surfStatus,'playing');
+  assert.equal(f.draws.at(-2).asset,'surf');
 });
 
 test('a reloaded running timer opens the eyes as soon as the still is ready',async()=>{
@@ -296,7 +470,7 @@ test('narrow layouts fit the seal and paint one still over the beach',async()=>{
   f.advance(900);
   const start=f.draws.length;
   f.advance(150);
-  const awakeDraws=f.draws.slice(start);
+  const awakeDraws=f.draws.slice(start).filter(call=>call.asset==='beach'||call.asset==='awake');
   assert.ok(awakeDraws.some(call=>call.asset==='awake'));
   assert.ok(awakeDraws.every((call,index)=>index%2===0
     ? call.asset==='beach'

@@ -16,11 +16,15 @@ const WAKE = Object.freeze({
   closeMs: 560
 });
 const LAST_WAKE_FRAME = WAKE.columns * WAKE.rows - 1;
+// The shore film covers this band of the original beach image.
+// Footage by Jyoti Pur, Pexels video 5038048, used under the Pexels License.
+const SURF = Object.freeze({width:960,height:432,top:248,sourceHeight:720});
 const ASSETS = Object.freeze({
   beach:'./assets/summer-beach.jpeg?v=tropical-20261110',
   sleep:'./assets/summer-seal.png?v=seal-soft-wake',
   awake:'./assets/summer-seal-awake.png?v=seal-soft-wake',
-  wake:'./assets/summer-seal-wake.png?v=seal-soft-wake'
+  wake:'./assets/summer-seal-wake.png?v=seal-soft-wake',
+  surf:'./assets/summer-filmed-shore.mp4?v=natural-shore'
 });
 const isSummer = () => forest?.dataset.season === 'summer';
 const clamp = (value,low,high) => Math.max(low,Math.min(high,value));
@@ -28,6 +32,8 @@ let canvas,context,beach,sleep,awake,wakeAtlas,loading,awakeLoading,wakeLoading;
 let awakeAttempted=false,wakeAttempted=false;
 let width=0,height=0,ratio=1,frameId=0,previous=0,lastPaint=0,elapsed=0;
 let running=forest?.dataset.state==='running',wakeProgress=0,lastWakeFrame=-1;
+let surfVideo,surfPlayAttempt;
+let surfHasFrame=false,surfFailed=false;
 const targetWakeProgress = () => running&&awake?1:0;
 const canAnimateWake = () => Boolean(awake&&wakeAtlas&&!reducedMotion.matches);
 const wakeFrame = () => Math.round(wakeProgress*LAST_WAKE_FRAME);
@@ -53,6 +59,79 @@ function image(path,w,h) {
   });
 }
 
+function shouldPlaySurf() {
+  return running && isSummer() && !document.hidden && !reducedMotion.matches
+    && mount.clientWidth>0 && mount.clientHeight>0;
+}
+
+function pauseSurf() {
+  if (!surfVideo) return;
+  const pending=surfPlayAttempt;
+  surfPlayAttempt=undefined;
+  if (pending || !surfVideo.paused) surfVideo.pause();
+  if (surfHasFrame && !surfFailed) mount.dataset.surfStatus='paused';
+}
+
+function fallbackSurf() {
+  surfFailed=true;
+  surfHasFrame=false;
+  pauseSurf();
+  mount.dataset.surfStatus='fallback';
+  draw();
+}
+
+function createSurfVideo() {
+  const video=document.createElement('video');
+  video.defaultMuted=true;
+  video.muted=true;
+  video.loop=true;
+  video.playsInline=true;
+  video.preload='auto';
+  video.addEventListener('loadedmetadata',()=>{
+    if (video.videoWidth!==SURF.width || video.videoHeight!==SURF.height) fallbackSurf();
+  });
+  video.addEventListener('playing',()=>{
+    if (surfFailed || !shouldPlaySurf()) {
+      if (!video.paused) video.pause();
+      return;
+    }
+    if (video.paused) return;
+    surfHasFrame=true;
+    mount.dataset.surfStatus='playing';
+    draw();
+  });
+  video.addEventListener('error',fallbackSurf);
+  mount.dataset.surfStatus='loading';
+  surfVideo=video;
+  video.src=new URL(ASSETS.surf,import.meta.url).href;
+}
+
+function syncSurf() {
+  if (!shouldPlaySurf()) {
+    pauseSurf();
+    return;
+  }
+  if (!surfVideo) createSurfVideo();
+  const video=surfVideo;
+  if (surfFailed || surfPlayAttempt || !video.paused) return;
+  const attempt=video.play();
+  surfPlayAttempt=attempt;
+  attempt.then(()=>{
+    if (surfPlayAttempt===attempt) surfPlayAttempt=undefined;
+    if (!shouldPlaySurf() || surfFailed) pauseSurf();
+  },()=>{
+    // pause() rejects an in-flight play promise. A newer request owns playback.
+    if (surfPlayAttempt!==attempt) return;
+    surfPlayAttempt=undefined;
+    mount.dataset.surfStatus='fallback';
+  });
+}
+
+function drawSea(x,y,w,h) {
+  if (!surfHasFrame || reducedMotion.matches || surfVideo.readyState<2) return;
+  context.drawImage(surfVideo,x,y+h*SURF.top/SOURCE.height,w,h*SURF.sourceHeight/SOURCE.height);
+}
+
 function draw() {
   if (!context||!beach||!sleep||!width||!height||!isSummer()||document.hidden) return;
   const rect=projection();
@@ -62,7 +141,10 @@ function draw() {
   const pivotX=rect.x+rect.width*SOURCE.contactX,pivotY=rect.y+rect.height*SOURCE.contactY;
   const contactX=width*.5,contactY=height*SOURCE.centreY+(SOURCE.contactY-SOURCE.centreY)*rect.height*fit;
   context.setTransform(ratio,0,0,ratio,0,0);context.clearRect(0,0,width,height);
-  context.drawImage(beach,clamp(rect.x+dx*.18,width-rect.width,0),clamp(rect.y+dy*.18,height-rect.height,0),rect.width,rect.height);
+  const beachX=clamp(rect.x+dx*.18,width-rect.width,0);
+  const beachY=clamp(rect.y+dy*.18,height-rect.height,0);
+  context.drawImage(beach,beachX,beachY,rect.width,rect.height);
+  drawSea(beachX,beachY,rect.width,rect.height);
   context.save();context.translate(contactX+dx,contactY+dy*.35);context.scale(fit*(1+breath*.30),fit*(1+breath));
   const frameIndex=wakeFrame();
   const sealX=rect.x-pivotX,sealY=rect.y-pivotY;
@@ -87,6 +169,7 @@ function draw() {
 function stop() {
   cancelAnimationFrame(frameId);frameId=0;previous=lastPaint=0;
   dragging=false;targetX=targetY=0;
+  pauseSurf();
 }
 function syncActivity() {
   running=forest.dataset.state==='running';
@@ -119,6 +202,7 @@ function resize() {
   if (width!==w||height!==h||ratio!==r) {
     width=w;height=h;ratio=r;canvas.width=Math.max(1,Math.round(w*r));canvas.height=Math.max(1,Math.round(h*r));
     context.imageSmoothingEnabled=true;context.imageSmoothingQuality='high';dragX=dragY=targetX=targetY=0;
+    syncSurf();
   }
   draw();resume();
 }
@@ -174,8 +258,10 @@ function createCanvas() {
 
 function syncSeason() {
   if (!isSummer()) { stop();return; }
-  syncActivity();settleWake();
-  if (beach&&sleep) { resize();ensureAwake(true);ensureWakeAtlas(true);resume();return; }
+  syncActivity();settleWake();syncSurf();
+  if (beach&&sleep) {
+    resize();ensureAwake(true);ensureWakeAtlas(true);resume();return;
+  }
   if (loading) return;
   mount.dataset.ready='false';mount.dataset.presentation='blender-native-seal-wake';
   loading=Promise.all([image(ASSETS.beach,SOURCE.width,SOURCE.height),image(ASSETS.sleep,SOURCE.width,SOURCE.height)]).then(([background,character])=>{
@@ -194,6 +280,7 @@ if (forest&&mount) {
     const next=event.detail.status==='running',changed=next!==running;
     running=next;
     mount.dataset.activity=next?'learning':'resting';
+    syncSurf();
     if (!isSummer()||document.hidden) return;
     if (next&&beach&&sleep) {
       ensureAwake(changed);
@@ -202,6 +289,6 @@ if (forest&&mount) {
     if (!canAnimateWake()) settleWake();
     draw();resume();
   });
-  reducedMotion.addEventListener('change',()=>{stop();syncActivity();settleWake();dragX=dragY=0;draw();resume();});
+  reducedMotion.addEventListener('change',()=>{stop();syncActivity();settleWake();syncSurf();dragX=dragY=0;draw();resume();});
   syncSeason();
 }
