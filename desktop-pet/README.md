@@ -41,6 +41,17 @@ App 运行时，在森里网站上点「开始学习」，小企鹅会一直在�
    ```
    然后双击打开（或右键 →「打开」）。
 
+## Windows 版（.exe）
+
+在 `desktop-pet` 目录执行（macOS / Linux / Windows 均可打包，无需 Wine）：
+
+```sh
+npm ci
+npm run dist:win
+```
+
+生成 `release/SenliPenguin-1.0.0-portable.exe`：免安装，双击即运行。小企鹅出现在屏幕右下角，托盘区（任务栏右下角）有它的图标，右键可打开菜单。
+
 ## 开发
 
 ```bash

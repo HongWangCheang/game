@@ -7,7 +7,8 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "dist:mac": "electron-builder --mac zip --arm64 --x64"
+    "dist:mac": "electron-builder --mac zip --arm64 --x64",
+    "dist:win": "electron-builder --win portable --x64"
   },
   "devDependencies": {
     "electron": "44.5.1",
@@ -44,7 +45,13 @@
     "asarUnpack": [
       "node_modules/@mediapipe/tasks-vision/wasm/**",
       "assets/models/**"
-    ]
+    ],
+    "win": {
+      "icon": "assets/icon.png"
+    },
+    "portable": {
+      "artifactName": "SenliPenguin-${version}-portable.${ext}"
+    }
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "1.0.1"
