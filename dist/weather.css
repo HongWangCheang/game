@@ -1,0 +1,141 @@
+/* 顶栏沿用当前季节与昼夜的色板，切换时不改变按钮占位。 */
+.weather-picker { position: relative; }
+.weather-picker svg {
+  display: block;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#weather-toggle, #weather-panel button {
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  letter-spacing: .04em;
+  color: var(--dark-accent);
+}
+#weather-toggle {
+  justify-content: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 10px 0 11px;
+  font-weight: 600;
+  border-radius: 20px;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+#weather-toggle svg:last-child { opacity: .82; }
+#weather-toggle[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
+#weather-toggle:is(:hover, [aria-expanded="true"]) {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+#weather-panel {
+  position: absolute;
+  z-index: 15;
+  top: calc(50% + var(--bar-height) / 2 + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 154px;
+  padding: 6px;
+  border-radius: 19px;
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+  background: var(--paper);
+  box-shadow: 0 10px 32px #06183830, 0 2px 6px #04112810;
+}
+#weather-panel button {
+  gap: 12px;
+  width: 100%;
+  height: 43px;
+  background: transparent;
+  border: 0;
+  border-radius: 13px;
+  padding: 0 13px;
+  font-weight: 500;
+  color: var(--ink);
+}
+#weather-panel button + button { margin-top: 3px; }
+#weather-panel button svg:last-child { visibility: hidden; margin-left: auto; stroke-width: 2.4; }
+#weather-panel button[aria-pressed="true"] svg:last-child { visibility: visible; }
+#weather-panel button:hover { background: var(--tint); }
+#weather-panel button[aria-pressed="true"] {
+  color: var(--dark-accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  font-weight: 600;
+}
+@media (max-width: 1200px) {
+  #weather-toggle { width: 34px; padding: 0; border-radius: 11px; }
+  #weather-toggle span, #weather-toggle svg:last-child { display: none; }
+}
+@media (min-width: 1091px) and (max-width: 1130px) {
+  .header-meta:has(.weather-picker) { gap: 7px; }
+}
+@media (min-width: 761px) and (max-width: 790px) {
+  #season-switch button { width: 60px; }
+}
+@media (max-width: 760px) {
+  /* 小屏让天气紧邻第二行的季节选择，不挤占第一行的导航。 */
+  #season-switch { width: calc(100% - 49px); margin-left: 0; }
+  .weather-picker { position: absolute; right: 0; top: calc(50% + 28px); }
+  #weather-toggle { width: 41px; height: 41px; border-radius: 50%; }
+  #weather-panel { left: auto; right: 0; top: calc(100% + 12px); transform: none; }
+}
+
+/* 晴天和夜景继续使用原有资源。阴雨天气的远景、近景与表盘取自同一组插画。 */
+html[data-light="day"][data-weather]:is([data-season="winter"], :not([data-weather="sunny"])) {
+  --art: var(--weather-art);
+}
+html[data-light="day"][data-weather="rain"] .season-landscape::after {
+  background: radial-gradient(ellipse 32% 20% at 50% 15%, #fdf8f5b5, transparent),
+              linear-gradient(to bottom, #ffffff0c, transparent 82%, #fff3);
+}
+html[data-light="day"][data-weather="cloudy"] .season-landscape::after {
+  background: radial-gradient(ellipse 29% 21% at 50% 16%, #1b4769a8, transparent), linear-gradient(#1e405222, transparent 36%);
+}
+html[data-light="day"][data-weather="rainy"] .season-landscape::after {
+  background: radial-gradient(ellipse 28% 22% at 50% 15%, #0c395e72, transparent);
+}
+html[data-light="day"]:is([data-weather="snow"], [data-weather="heavy"]) #world-winter {
+  background-image: url("assets/weather/winter-sit.webp"), var(--weather-scene);
+}
+html[data-light="day"]:is([data-weather="cloudy"], [data-weather="rainy"]) #world-summer {
+  background-image: var(--weather-scene);
+}
+html:is([data-weather="cloudy"], [data-weather="rainy"]) #world-summer:not([data-surf-status="playing"], [data-surf-status="paused"]) video {
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  html:is([data-weather="cloudy"], [data-weather="rainy"]) #world-summer video { visibility: hidden; }
+}
+
+/* 只给画面合成层加环境色，不改变角色材质。 */
+html[data-light="day"][data-weather="rain"] :is(#world-spring, #world-autumn) {
+  --weather-wash: linear-gradient(112deg, #93b3df31, #a9c2de22 50%, #b5c9e317);
+}
+html[data-light="day"][data-weather="heavy"] #world-winter {
+  --weather-wash: linear-gradient(125deg, #87a9cb48, #a4bada3f 55%, #c2d0e322);
+}
+html[data-light="day"][data-weather="cloudy"] #world-summer {
+  --weather-wash: linear-gradient(114deg, #abc8e633, #d8ecff30 55%, #dededd1a);
+}
+html[data-light="day"][data-weather="rainy"] #world-summer {
+  --weather-wash: linear-gradient(125deg, #729bc35c, #99b6d84a 60%, #b5cadc29);
+}
+html[data-light="night"]:is([data-weather="rain"], [data-weather="rainy"], [data-weather="cloudy"], [data-weather="heavy"]) {
+  --weather-wash: linear-gradient(120deg, #839bd437, #9fb3d926);
+}
+html[data-light="night"]:is([data-weather="rain"], [data-weather="rainy"], [data-weather="cloudy"], [data-weather="heavy"]) .painted-sky {
+  filter: saturate(.72) brightness(.84);
+}
+html:is([data-weather="rain"], [data-weather="rainy"], [data-weather="cloudy"], [data-weather="heavy"]) :is(#world-winter, #world-summer, #world-spring, #world-autumn) {
+  isolation: isolate;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--weather-wash, transparent);
+    mix-blend-mode: multiply;
+    pointer-events: none;
+  }
+}

@@ -1,11 +1,18 @@
-/** 只在页面背景上绘制季节动效。宠物和计时器独立运行。 */
+/** 页面与画框分层绘制天气，不读取或重置模型、计时器的播放状态。 */
 (() => {
   const canvas = document.getElementById('season-weather');
   const sky = document.querySelector('.painted-sky');
   const toggle = document.getElementById('ambient-motion');
   const focus = document.getElementById('focus-view');
+  const forest = document.getElementById('forest');
   const ctx = canvas?.getContext('2d');
   if (!ctx || !sky || !toggle) return;
+
+  const overlay = document.createElement('canvas');
+  overlay.id = 'weather-foreground';
+  overlay.setAttribute('aria-hidden', 'true');
+  overlay.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none';
+  forest?.append(overlay);
 
   const key = 'senli-ambient-motion';
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -34,27 +41,83 @@
   const maxDrift = {spring: 31, summer: 0, autumn: 17, winter: 181};
   const maxGlints = {spring: 24, summer: 150, autumn: 24, winter: 45};
   const tau = 2 * Math.PI;
-  const particles = Array.from({length: 181}, () => ({
-    x: Math.random(), y: Math.random(), depth: Math.random(), speed: Math.random(), phase: Math.random() * tau
-  }));
-  let season, width, height, size, driftCount, glintCount;
-  let frame = 0, last = 0, time = 0;
-
+  // 画框和页面各用一组粒子，缩放时保持各自的位置与相位。
+  const counts = {rain: [245, 108], rainy: [345, 160], wind: [34, 11], snow: [126, 54], heavy: [360, 165]};
+  function createLayer(context, count) {
+    const particles = Array.from({length: count}, () => ({
+      x: Math.random(), y: Math.random(), depth: Math.random(), speed: Math.random(), phase: Math.random() * tau
+    }));
+    return {context, particles, width: 0, height: 0, count: 0};
+  }
+  const page = createLayer(ctx, 360);
+  const scene = createLayer(overlay.getContext('2d'), 165);
+  let season, weather, night, calm, glintCount;
+  let frame = 0, last = 0, time = 0, inView = true;
   const wrap = (value, range) => value - Math.floor(value / range) * range;
-  function drift(p, i) {
+  const clamp = value => Math.max(0, Math.min(1, value));
+
+  // 相对画框坐标，柔化落在眼鼻前的粒子，让远处的粒子从动物身后经过。
+  const subjects = {
+    spring: [[.50, .30, .15, .16], [.50, .53, .24, .45]],
+    summer: [[.27, .61, .13, .14], [.44, .56, .34, .25]],
+    autumn: [[.51, .42, .14, .16], [.47, .58, .24, .35]],
+    winter: [[.50, .36, .14, .16], [.50, .56, .21, .40]]
+  };
+  function fade(x, y, [cx, cy, rx, ry]) {
+    const d = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2;
+    return clamp((d - .7) / .64);
+  }
+  function visibility(x, y, depth) {
+    const [head, body] = subjects[season];
+    const near = clamp((depth - .54) * 2);
+    return fade(x, y, head) * (.8 * near + (1 - .8 * near) * fade(x, y, body));
+  }
+
+  // 大雪中靠近镜头的雪片失焦，缓存光斑，避免逐帧模糊整层。
+  const flake = document.createElement('canvas');
+  flake.width = flake.height = 32;
+  const brush = flake.getContext('2d');
+  const blur = brush.createRadialGradient(16, 16, 0, 16, 16, 16);
+  blur.addColorStop(0, '#fff');
+  blur.addColorStop(.52, '#ffffff8c');
+  blur.addColorStop(1, '#ffffff00');
+  brush.fillStyle = blur;
+  brush.fillRect(0, 0, 32, 32);
+
+  function drift(layer, p, i) {
+    const {context: ctx, width, height, size} = layer;
     const snow = season === 'winter', autumn = season === 'autumn';
     const depth = (.5 + .85 * p.depth) * size;
     const angle = p.phase + time * (.58 + .4 * p.speed);
-    const dx = (snow ? 10 : autumn ? 29 : -41) * depth * time + (snow ? 13 : 44) * Math.sin(angle) + 14 * Math.cos(.45 * time + p.phase);
-    const dy = (snow ? 31 : autumn ? 47 : 38) * depth * time + (snow ? 3 : 12) * Math.sin(angle * 1.7);
+    let dx = (snow ? 10 : autumn ? 29 : -41) * depth * time + (snow ? 13 : 44) * Math.sin(angle) + 14 * Math.cos(.45 * time + p.phase);
+    let dy = (snow ? 31 : autumn ? 47 : 38) * depth * time + (snow ? 3 : 12) * Math.sin(angle * 1.7);
+    if (weather === 'wind') {
+      dx += depth * (56 * time + 50 * Math.sin(.73 * time));
+      dy += depth * 21 * Math.cos(angle * 1.9);
+    } else if (weather === 'heavy') {
+      dx -= depth * (107 * time + 24 * Math.sin(1.13 * time));
+      dy += depth * 49 * time;
+    }
     const x = wrap(p.x * width + dx + 30, width + 60) - 30;
     const y = wrap(p.y * height + dy + 30, height + 60) - 30;
     ctx.globalAlpha = .45 + .44 * p.speed;
+    if (layer === scene) ctx.globalAlpha *= visibility(x / width, y / height, p.depth);
+    if (weather !== 'sunny' && night) ctx.globalAlpha *= .75;
     if (snow) {
-      ctx.fillStyle = '#fff';
-      ctx.beginPath();
-      ctx.arc(x, y, (.65 + 2.55 * p.depth ** 2) * size, 0, tau);
-      ctx.fill();
+      const r = (.65 + 2.55 * p.depth ** 2) * size;
+      if (weather !== 'sunny' && p.depth > .78) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(-.64);
+        const w = r * (weather === 'heavy' ? 3.2 : 1.9);
+        ctx.drawImage(flake, -w, -r * 1.55, w * 2, r * 3.1);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, tau);
+        ctx.fill();
+      }
       return;
     }
     ctx.save();
@@ -71,6 +134,7 @@
   }
 
   function glint(p, i) {
+    const {width, height, size} = page;
     const night = season === 'winter';
     const pulse = .5 + .5 * Math.cos(p.phase + time * ((night ? 1 : 2.5) + p.speed * 2));
     if (pulse < .48) return;
@@ -96,42 +160,145 @@
     ctx.restore();
   }
 
+  // 涟漪只落在溪流、浅海与小路的积水处，避开脚下和画框工具。
+  const puddles = {
+    spring: [[.06, .69, .12, .07], [.69, .83, .13, .11], [.24, .93, .41, .05]],
+    summer: [[.81, .48, .16, .32], [.68, .69, .18, .16], [.5, .82, .29, .14], [.04, .30, .20, .09]],
+    autumn: [[.19, .90, .54, .08], [.68, .75, .11, .13], [.13, .78, .09, .09]]
+  };
+  function ripples() {
+    const {context: ctx, width, height, size, particles} = scene;
+    const bands = puddles[season];
+    if (!bands) return;
+    const total = season === 'summer' ? 14 : 6;
+    for (let i = 0; i < total; i++) {
+      const p = particles[i];
+      const cycle = time * (.53 + .34 * p.speed) + p.phase;
+      const t = (cycle % 1) * 2;
+      if (t >= 1) continue;
+      const n = Math.floor(cycle);
+      const [x, y, w, h] = bands[(n + i) % bands.length];
+      const u = x + w * ((p.x + n * .618) % 1);
+      const v = y + h * ((p.y + n * .415) % 1);
+      const r = (2 + 17 * t * (.66 + .42 * p.depth)) * size * v;
+      ctx.globalAlpha = .52 * (1 - t) ** 1.4;
+      ctx.lineWidth = size * .85;
+      ctx.beginPath();
+      ctx.ellipse(u * width, v * height, r, r * .22, 0, 0, tau);
+      ctx.stroke();
+    }
+  }
+
+  function rain(layer) {
+    const {context: ctx, width, height, size, particles, count} = layer;
+    const summer = season === 'summer';
+    const tilt = (layer === scene ? (summer ? .22 : .32) : .52);
+    ctx.strokeStyle = night ? '#c2daff' : '#f4fbff';
+    for (let i = 0; i < count; i++) {
+      const p = particles[i];
+      const scale = size * (.44 + .8 * p.depth);
+      const fall = time * scale * ((summer ? 520 : 390) + 115 * p.speed);
+      const slope = tilt + .06 * p.speed;
+      const x = wrap(p.x * width - fall * slope + 28, width + 56) - 28;
+      const y = wrap(p.y * height + fall + 32, height + 64) - 32;
+      const length = (summer ? 22 : 17) * scale;
+      ctx.globalAlpha = .14 + .26 * p.depth;
+      if (layer === scene) ctx.globalAlpha *= visibility(x / width, y / height, p.depth);
+      ctx.lineWidth = .4 + .57 * scale;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + length * slope, y - length);
+      ctx.stroke();
+    }
+    if (layer === scene) ripples();
+  }
+
+  function haze(layer) {
+    const {context: ctx, width, height} = layer;
+    const mist = weather === 'mist';
+    ctx.save();
+    ctx.scale(width, height * .38);
+    ctx.globalAlpha = mist ? .14 : .075;
+    for (let i = 0; i < 2; i++) {
+      const x = (i ? .84 : .14) + .09 * Math.sin(.22 * time + i * 1.9);
+      const y = mist ? 1.26 : .48;
+      const cloud = ctx.createRadialGradient(x, y, 0, x, y, .43);
+      cloud.addColorStop(0, night ? '#a9bdde' : '#f5faff');
+      cloud.addColorStop(1, 'transparent');
+      ctx.fillStyle = cloud;
+      ctx.fillRect(x - .43, y - .43, .86, .86);
+    }
+    ctx.restore();
+  }
+
+  function render(layer) {
+    layer.context.clearRect(0, 0, layer.width, layer.height);
+    if (calm) return haze(layer);
+    if (weather === 'rain' || weather === 'rainy') return rain(layer);
+    for (let i = 0; i < layer.count; i++) drift(layer, layer.particles[i], i);
+  }
+
   function draw(now) {
     frame = requestAnimationFrame(draw);
-    if (now - last < 32) return;
-    if (last) time += Math.min(now - last, 80) / 1000;
+    if (now - last < (calm ? 80 : 32)) return;
+    if (last) time += Math.min(now - last, 100) / 1000;
     last = now;
-    ctx.clearRect(0, 0, width, height);
-    for (let i = 0; i < driftCount; i++) drift(particles[i], i);
-    for (let i = 0; i < glintCount; i++) glint(particles[i], i);
+    render(page);
+    for (let i = 0; i < glintCount; i++) glint(page.particles[i], i);
+    if (!overlay.hidden) render(scene);
+  }
+
+  function fit(layer, bounds, count) {
+    const {width, height} = bounds;
+    const {context} = layer;
+    const inner = layer === scene;
+    const area = width * height;
+    const ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt((inner ? 720000 : 1800000) / area));
+    const w = Math.round(width * ratio), h = Math.round(height * ratio);
+    if (context.canvas.width !== w || context.canvas.height !== h) {
+      context.canvas.width = w;
+      context.canvas.height = h;
+    }
+    context.setTransform(w / width, 0, 0, h / height, 0, 0);
+    layer.width = width;
+    layer.height = height;
+    layer.size = Math.min(1.2, Math.max(.69, width / (inner ? 880 : 1440)));
+    const density = Math.min(1, Math.sqrt(area / (inner ? 775 * 520 : 1440 * 960)));
+    layer.count = Math.round(density * count);
+    return density;
   }
 
   function sync() {
     toggle.checked = preference === null ? !reduced.matches : preference === 'true';
-    season = document.documentElement.dataset.season;
-    if (!toggle.checked || document.hidden || focus?.hidden || !regions[season]) {
+    const data = document.documentElement.dataset;
+    season = data.season;
+    weather = data.weather || 'sunny';
+    night = data.light === 'night';
+    calm = weather === 'cloudy' || weather === 'mist';
+    const bounds = canvas.getBoundingClientRect();
+    const enabled = toggle.checked && !document.hidden && !focus?.hidden && regions[season] && bounds.width && bounds.height;
+    overlay.hidden = !enabled || !inView || !forest || !scene.context || weather === 'sunny';
+    if (overlay.hidden && overlay.width) overlay.width = 0;
+    if (!enabled) {
       cancelAnimationFrame(frame);
       frame = last = 0;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.clearRect(0, 0, page.width, page.height);
       return;
     }
-    const bounds = canvas.getBoundingClientRect();
+    const sunny = weather === 'sunny';
+    const snowless = season === 'winter' && !night;
+    const [outer, inner] = counts[weather] || [0, 0];
+    const density = fit(page, bounds, sunny && !snowless ? maxDrift[season] : outer);
+    if (!overlay.hidden) {
+      const box = overlay.getBoundingClientRect();
+      if (box.width && box.height) fit(scene, box, inner);
+      else overlay.hidden = true;
+    }
+    glintCount = sunny ? Math.round(density * maxGlints[season]) : 0;
     const art = sky.getBoundingClientRect();
-    width = bounds.width;
-    height = bounds.height;
-    if (!width || !height) return;
-    // 动效只需柔和的边缘，避免高分屏每帧重绘整张高分辨率画布。
-    const ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(1800000 / (width * height)));
-    canvas.width = Math.round(width * ratio);
-    canvas.height = Math.round(height * ratio);
-    ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
-    size = Math.min(1.2, Math.max(.69, width / 1440));
-    const density = Math.min(1, Math.sqrt(width * height / (1440 * 960)));
-    driftCount = Math.round(density * maxDrift[season]);
-    glintCount = Math.round(density * maxGlints[season]);
     const bands = regions[season];
     for (let i = 0; i < glintCount; i++) {
-      const p = particles[i];
+      const p = page.particles[i];
       const [x, y, w, h] = bands[i % bands.length];
       p.left = art.left - bounds.left + art.width * (x + p.x * w);
       p.top = art.top - bounds.top + art.height * (y + p.y * h);
@@ -150,9 +317,21 @@
   reduced.addEventListener('change', sync);
   document.addEventListener('visibilitychange', sync);
   document.addEventListener('season:change', sync);
+  document.addEventListener('scene:weather', sync);
+  document.addEventListener('scene:light', sync);
   if (focus) new MutationObserver(sync).observe(focus, {attributes: true, attributeFilter: ['hidden']});
   const resize = new ResizeObserver(sync);
   resize.observe(canvas);
   resize.observe(sky);
+  if (forest) {
+    resize.observe(forest);
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(([entry]) => {
+        if (inView === entry.isIntersecting) return;
+        inView = entry.isIntersecting;
+        sync();
+      }).observe(forest);
+    }
+  }
   sync();
 })();

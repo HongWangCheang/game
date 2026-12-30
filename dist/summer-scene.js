@@ -34,7 +34,7 @@ let width=0,height=0,ratio=1,frameId=0,previous=0,nextPaint=0,elapsed=0;
 let running=forest?.dataset.state==='running',wakeProgress=0,lastWakeFrame=-1;
 let surfVideo,surfPlayAttempt;
 let surfHasFrame=false,surfFailed=false;
-let night=false,surfTime=0;
+let night=false,surfTime=0,weather='sunny';
 const targetWakeProgress = () => running&&awake?1:0;
 const canAnimateWake = () => Boolean(awake&&wakeAtlas&&!reducedMotion.matches);
 const wakeFrame = () => Math.round(wakeProgress*LAST_WAKE_FRAME);
@@ -133,15 +133,19 @@ function createSurfVideo() {
   // Composite the 60 fps tide natively under the transparent pup, independent of canvas paints.
   mount.prepend(video);
   surfVideo=video;
-  video.src=new URL(night?ASSETS.moonSurf:ASSETS.surf,import.meta.url).href;
+  const surf=weather==='sunny'?ASSETS.surf:'./assets/weather/summer-'+weather+'-surf.mp4';
+  video.src=new URL(night?ASSETS.moonSurf:surf,import.meta.url).href;
 }
 
 function syncSurf() {
-  // Both lighting passes use the same eight-second tide. Keep its phase, but
+  // All weather passes use the same eight-second tide. Keep its phase, but
   // release the old decoder, including any play request still in flight.
-  const nextNight=document.documentElement.dataset.light==='night';
-  if (isSummer() && nextNight!==night) {
+  const {light,weather:choice}=document.documentElement.dataset;
+  const nextNight=light==='night';
+  const nextWeather=!nextNight && (choice==='cloudy'||choice==='rainy')?choice:'sunny';
+  if (isSummer() && (nextNight!==night || nextWeather!==weather)) {
     night=nextNight;
+    weather=nextWeather;
     if (surfVideo) {
       if (surfHasFrame) surfTime=surfVideo.currentTime;
       pauseSurf();
@@ -189,8 +193,8 @@ function draw() {
   const contactX=Math.max(pivotX,width*.04+rect.width*SOURCE.subjectWidth*fit*.5);
   const contactY=height*.5+(SOURCE.contactY-.5)*rect.height*fit;
   context.setTransform(ratio,0,0,ratio,0,0);context.clearRect(0,0,width,height);
-  // At night the matching still is a CSS backdrop under the transparent pup.
-  if (!night && !surfReady()) context.drawImage(beach,rect.x,rect.y,rect.width,rect.height);
+  // Night and weather stills sit beneath the same transparent pup.
+  if (!night && weather==='sunny' && !surfReady()) context.drawImage(beach,rect.x,rect.y,rect.width,rect.height);
   context.save();context.translate(contactX+dx,contactY+dy*.35);context.scale(fit*(1+breath*.30),fit*(1+breath));
   const frameIndex=wakeFrame();
   const sealX=rect.x-pivotX,sealY=rect.y-pivotY;
@@ -337,7 +341,9 @@ function syncSeason() {
 }
 
 if (forest&&mount) {
-  document.addEventListener('scene:light',()=>{ if (isSummer()) { syncSurf();draw(); } });
+  const syncBackdrop=()=>{ if (isSummer()) { syncSurf();draw(); } };
+  document.addEventListener('scene:light',syncBackdrop);
+  document.addEventListener('scene:weather',syncBackdrop);
   document.addEventListener('companion:cue',({detail})=>{
     if (!isSummer()||detail?.season!=='summer') return;
     if (detail.kind==='clear') { blink=null;return; }

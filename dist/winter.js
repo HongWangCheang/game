@@ -9,13 +9,15 @@
   // 四段 Blender 渲染动画：走路循环、坐下、坐着休息循环、站起来。首尾帧相接，切换时直接换段。
   const day = Object.fromEntries([...mount.querySelectorAll('.penguin-clip')].map(clip => [clip.dataset.clip, clip]));
   const loaded = new Set();
-  let night, clips = day, current = null;
+  const variants = { day };
+  let clips = day, current = null;
   let visible = null;
   let cueTimer = null, resting = false;
   const shouldWalk = () => running && !resting;
 
-  // 两套渲染使用相同的帧序。只在第一次进入冬夜时创建夜间视频。
-  function nightClips() {
+  // 所有天气沿用原片的帧序和动作。仅在首次选中该外景时创建对应视频。
+  function variantClips(kind) {
+    const prefix = kind === 'night' ? 'penguin-night-' : 'weather/winter-' + kind + '-';
     const bank = {};
     for (const [name, original] of Object.entries(day)) {
       const clip = original.cloneNode(true);
@@ -23,7 +25,7 @@
       clip.muted = true;
       clip.preload = 'none';
       for (const source of clip.querySelectorAll('source')) {
-        source.src = source.src.replace('penguin-', 'penguin-night-');
+        source.src = source.src.replace('penguin-', prefix);
       }
       mount.append(clip);
       bank[name] = clip;
@@ -32,7 +34,9 @@
   }
 
   function selectedClips() {
-    const bank = document.documentElement.dataset.light === 'night' ? (night ??= nightClips()) : day;
+    const {light, weather} = document.documentElement.dataset;
+    const kind = light === 'night' ? 'night' : (weather === 'snow' || weather === 'heavy') ? weather : 'day';
+    const bank = variants[kind] ??= variantClips(kind);
     if (!loaded.has(bank)) {
       loaded.add(bank);
       for (const [name, clip] of Object.entries(bank)) {
@@ -153,6 +157,7 @@
     }
   }
   document.addEventListener('scene:light', syncLight);
+  document.addEventListener('scene:weather', syncLight);
   document.addEventListener('companion:cue', cue);
   document.addEventListener('visibilitychange', syncPenguin);
   reduced.addEventListener('change', syncPenguin);
