@@ -5,38 +5,61 @@
 const forest = document.getElementById('forest');
 const mount = document.getElementById('world-summer');
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-// Both stills share the same camera and resting pose.
-const SOURCE = Object.freeze({width:1600,height:1200,subjectWidth:.89,subjectHeight:.74,contactX:.50,contactY:.87,centreY:.55});
+// All layers use the same fixed 3:2 Blender camera. Relative to the selected
+// lagoon composition, the seal has already been enlarged 8% in the render.
+const SOURCE = Object.freeze({width:1536,height:1024,subjectWidth:.67,subjectHeight:.45,contactX:710/1536,contactY:.75});
 const WAKE = Object.freeze({
-  width: 800,
-  height: 600,
+  width: 768,
+  height: 512,
   columns: 6,
   rows: 4,
   openMs: 850,
   closeMs: 560
 });
 const LAST_WAKE_FRAME = WAKE.columns * WAKE.rows - 1;
-// The shore film covers this band of the original beach image.
-// Footage by Jyoti Pur, Pexels video 5038048, used under the Pexels License.
-const SURF = Object.freeze({width:960,height:432,top:248,sourceHeight:720});
+// Eight-second shallow-water simulation. The resting and waking pup stays on its own layer.
 const ASSETS = Object.freeze({
-  beach:'./assets/summer-beach.jpeg?v=tropical-20261110',
-  sleep:'./assets/summer-seal.png?v=seal-soft-wake',
-  awake:'./assets/summer-seal-awake.png?v=seal-soft-wake',
-  wake:'./assets/summer-seal-wake.png?v=seal-soft-wake',
-  surf:'./assets/summer-filmed-shore.mp4?v=natural-shore'
+  beach:'./assets/summer-beach-lagoon.webp?v=tide-2',
+  sleep:'./assets/summer-seal-sleep-lagoon.webp',
+  awake:'./assets/summer-seal-awake-lagoon.webp',
+  wake:'./assets/summer-seal-wake-lagoon.webp',
+  surf:'./assets/summer-lagoon-surf.mp4?v=tide-2',
+  moonSurf:'./assets/summer-lagoon-moon.mp4'
 });
 const isSummer = () => forest?.dataset.season === 'summer';
 const clamp = (value,low,high) => Math.max(low,Math.min(high,value));
 let canvas,context,beach,sleep,awake,wakeAtlas,loading,awakeLoading,wakeLoading;
 let awakeAttempted=false,wakeAttempted=false;
-let width=0,height=0,ratio=1,frameId=0,previous=0,lastPaint=0,elapsed=0;
+let width=0,height=0,ratio=1,frameId=0,previous=0,nextPaint=0,elapsed=0;
 let running=forest?.dataset.state==='running',wakeProgress=0,lastWakeFrame=-1;
 let surfVideo,surfPlayAttempt;
 let surfHasFrame=false,surfFailed=false;
+let night=false,surfTime=0;
 const targetWakeProgress = () => running&&awake?1:0;
 const canAnimateWake = () => Boolean(awake&&wakeAtlas&&!reducedMotion.matches);
 const wakeFrame = () => Math.round(wakeProgress*LAST_WAKE_FRAME);
+
+// Close, hold and reopen using the original eyelid, head and flipper poses.
+// Times in ms, relative to the cue rather than the timer's animation loop.
+const blinkTimes = {
+  cheer: [155,385,430,907],
+  rest: [310,900,1460,2380],
+  tap: [0,135,180,455]
+};
+let blink=null;
+function ease(t) {
+  const u=clamp(t,0,1);
+  return u*u*(3-2*u);
+}
+function playBlink(now) {
+  const [start,closed,open,end]=blink.times;
+  const ms=now-(blink.startTime??=now);
+  blink.closing=ms<open;
+  wakeProgress=blink.closing
+    ? blink.from*(1-ease((ms-start)/(closed-start)))
+    : ease((ms-open)/(end-open));
+  if (ms>=end) blink=null;
+}
 
 function settleWake() {
   wakeProgress=targetWakeProgress();
@@ -87,10 +110,15 @@ function createSurfVideo() {
   video.loop=true;
   video.playsInline=true;
   video.preload='auto';
+  video.disablePictureInPicture=true;
+  video.setAttribute('aria-hidden','true');
   video.addEventListener('loadedmetadata',()=>{
-    if (video.videoWidth!==SURF.width || video.videoHeight!==SURF.height) fallbackSurf();
+    if (video!==surfVideo) return;
+    if (video.videoWidth!==SOURCE.width || video.videoHeight!==SOURCE.height) return fallbackSurf();
+    if (surfTime>0 && video.duration>0) video.currentTime=surfTime%video.duration;
   });
   video.addEventListener('playing',()=>{
+    if (video!==surfVideo) return;
     if (surfFailed || !shouldPlaySurf()) {
       if (!video.paused) video.pause();
       return;
@@ -100,13 +128,32 @@ function createSurfVideo() {
     mount.dataset.surfStatus='playing';
     draw();
   });
-  video.addEventListener('error',fallbackSurf);
+  video.addEventListener('error',()=>{ if (video===surfVideo) fallbackSurf(); });
   mount.dataset.surfStatus='loading';
+  // Composite the 60 fps tide natively under the transparent pup, independent of canvas paints.
+  mount.prepend(video);
   surfVideo=video;
-  video.src=new URL(ASSETS.surf,import.meta.url).href;
+  video.src=new URL(night?ASSETS.moonSurf:ASSETS.surf,import.meta.url).href;
 }
 
 function syncSurf() {
+  // Both lighting passes use the same eight-second tide. Keep its phase, but
+  // release the old decoder, including any play request still in flight.
+  const nextNight=document.documentElement.dataset.light==='night';
+  if (isSummer() && nextNight!==night) {
+    night=nextNight;
+    if (surfVideo) {
+      if (surfHasFrame) surfTime=surfVideo.currentTime;
+      pauseSurf();
+      const old=surfVideo;
+      surfVideo=null;
+      old.remove();
+      old.removeAttribute('src');
+      old.load();
+    }
+    surfHasFrame=surfFailed=false;
+    delete mount.dataset.surfStatus;
+  }
   if (!shouldPlaySurf()) {
     pauseSurf();
     return;
@@ -127,9 +174,8 @@ function syncSurf() {
   });
 }
 
-function drawSea(x,y,w,h) {
-  if (!surfHasFrame || reducedMotion.matches || surfVideo.readyState<2) return;
-  context.drawImage(surfVideo,x,y+h*SURF.top/SOURCE.height,w,h*SURF.sourceHeight/SOURCE.height);
+function surfReady() {
+  return surfHasFrame && !reducedMotion.matches && surfVideo.readyState>=2;
 }
 
 function draw() {
@@ -139,12 +185,12 @@ function draw() {
   const maximum=rect.width*.003*fit,dx=clamp(dragX,-maximum,maximum),dy=clamp(dragY,-maximum*.5,maximum*.5);
   const breath=reducedMotion.matches?0:Math.sin(elapsed*1.1)*.002;
   const pivotX=rect.x+rect.width*SOURCE.contactX,pivotY=rect.y+rect.height*SOURCE.contactY;
-  const contactX=width*.5,contactY=height*SOURCE.centreY+(SOURCE.contactY-SOURCE.centreY)*rect.height*fit;
+  // Keep the approved off-centre pose until the near flipper reaches the margin.
+  const contactX=Math.max(pivotX,width*.04+rect.width*SOURCE.subjectWidth*fit*.5);
+  const contactY=height*.5+(SOURCE.contactY-.5)*rect.height*fit;
   context.setTransform(ratio,0,0,ratio,0,0);context.clearRect(0,0,width,height);
-  const beachX=clamp(rect.x+dx*.18,width-rect.width,0);
-  const beachY=clamp(rect.y+dy*.18,height-rect.height,0);
-  context.drawImage(beach,beachX,beachY,rect.width,rect.height);
-  drawSea(beachX,beachY,rect.width,rect.height);
+  // At night the matching still is a CSS backdrop under the transparent pup.
+  if (!night && !surfReady()) context.drawImage(beach,rect.x,rect.y,rect.width,rect.height);
   context.save();context.translate(contactX+dx,contactY+dy*.35);context.scale(fit*(1+breath*.30),fit*(1+breath));
   const frameIndex=wakeFrame();
   const sealX=rect.x-pivotX,sealY=rect.y-pivotY;
@@ -162,12 +208,13 @@ function draw() {
   mount.dataset.wakeFrame=String(frameIndex);
   if (frameIndex===0) mount.dataset.pose='sleeping';
   else if (frameIndex===LAST_WAKE_FRAME) mount.dataset.pose='awake';
-  else mount.dataset.pose=running?'opening':'closing';
+  else mount.dataset.pose=running&&!blink?.closing?'opening':'closing';
   mount.dataset.motionTime=elapsed.toFixed(2);mount.dataset.subjectScale=fit.toFixed(3);
 }
 
 function stop() {
-  cancelAnimationFrame(frameId);frameId=0;previous=lastPaint=0;
+  blink=null;
+  cancelAnimationFrame(frameId);frameId=0;previous=nextPaint=0;
   dragging=false;targetX=targetY=0;
   pauseSurf();
 }
@@ -178,18 +225,34 @@ function syncActivity() {
 function frame(now) {
   frameId=0;
   if (!isSummer()||document.hidden||!width||!height||!beach||!sleep) return;
+  // A frame can observe the new preference before the media-query change event.
+  // Stop the separate video decoder as well as the animation loop in that frame.
+  if (reducedMotion.matches) return syncMotion();
   const ms=previous?now-previous:0;
   const dt=Math.min(ms/1000,.05);
   previous=now;elapsed+=dt;
   const target=targetWakeProgress();
-  if (canAnimateWake()&&wakeProgress!==target) {
+  if (blink) playBlink(now);
+  else if (canAnimateWake()&&wakeProgress!==target) {
     const duration=target===1?WAKE.openMs:WAKE.closeMs;
     const step=ms/duration;
     wakeProgress=target===1?Math.min(target,wakeProgress+step):Math.max(target,wakeProgress-step);
   }
   const easing=1-Math.exp(-dt*6);dragX+=(targetX-dragX)*easing;dragY+=(targetY-dragY)*easing;
-  if (!lastPaint||now-lastPaint>=1000/30||lastWakeFrame!==wakeFrame()) { draw();lastPaint=now; }
-  if (!reducedMotion.matches) frameId=requestAnimationFrame(frame);
+  // Only the breathing and wake layers need canvas updates.
+  const interval=1000/30;
+  if (now+.5>=nextPaint) {
+    draw();
+    nextPaint=Math.max(nextPaint+interval,now+interval/2);
+  } else if (lastWakeFrame!==wakeFrame()) {
+    draw();
+  }
+  frameId=requestAnimationFrame(frame);
+}
+function syncMotion() {
+  stop();syncActivity();settleWake();
+  dragX=dragY=0;
+  syncSurf();resume();
 }
 function resume() {
   if (!beach||!sleep||!isSummer()||document.hidden||!width||!height) return;
@@ -237,7 +300,7 @@ function ensureWakeAtlas(retry=false) {
 
 function createCanvas() {
   if (canvas) return;
-  const candidate=document.createElement('canvas'),ctx=candidate.getContext('2d',{alpha:false});
+  const candidate=document.createElement('canvas'),ctx=candidate.getContext('2d',{alpha:true});
   if (!ctx) throw new Error('Canvas 2D unavailable');
   canvas=candidate;context=ctx;canvas.setAttribute('aria-hidden','true');mount.appendChild(canvas);
   new ResizeObserver(resize).observe(mount);window.addEventListener('resize',resize);
@@ -263,7 +326,7 @@ function syncSeason() {
     resize();ensureAwake(true);ensureWakeAtlas(true);resume();return;
   }
   if (loading) return;
-  mount.dataset.ready='false';mount.dataset.presentation='blender-native-seal-wake';
+  mount.dataset.ready='false';mount.dataset.presentation='blender-lagoon';
   loading=Promise.all([image(ASSETS.beach,SOURCE.width,SOURCE.height),image(ASSETS.sleep,SOURCE.width,SOURCE.height)]).then(([background,character])=>{
     beach=background;sleep=character;createCanvas();resize();mount.dataset.ready='true';
     ensureAwake();ensureWakeAtlas();resume();
@@ -274,11 +337,20 @@ function syncSeason() {
 }
 
 if (forest&&mount) {
+  document.addEventListener('scene:light',()=>{ if (isSummer()) { syncSurf();draw(); } });
+  document.addEventListener('companion:cue',({detail})=>{
+    if (!isSummer()||detail?.season!=='summer') return;
+    if (detail.kind==='clear') { blink=null;return; }
+    if (!running||document.hidden||!canAnimateWake()||!Object.hasOwn(blinkTimes,detail.kind)) return;
+    blink={times:blinkTimes[detail.kind],from:wakeProgress,startTime:previous||null};
+    resume();
+  });
   document.addEventListener('season:change',()=>syncSeason());
   document.addEventListener('visibilitychange',()=>document.hidden?stop():syncSeason());
   document.addEventListener('study:state',event=>{
     const next=event.detail.status==='running',changed=next!==running;
     running=next;
+    if (!running) blink=null;
     mount.dataset.activity=next?'learning':'resting';
     syncSurf();
     if (!isSummer()||document.hidden) return;
@@ -289,6 +361,6 @@ if (forest&&mount) {
     if (!canAnimateWake()) settleWake();
     draw();resume();
   });
-  reducedMotion.addEventListener('change',()=>{stop();syncActivity();settleWake();syncSurf();dragX=dragY=0;draw();resume();});
+  reducedMotion.addEventListener('change',syncMotion);
   syncSeason();
 }

@@ -1,0 +1,296 @@
+/* 夜间只切换色板与外景，布局及季节插画沿用 home.css。 */
+html[data-season][data-light="night"] {
+  color-scheme: dark;
+  --ink: #f0f7ff;
+  --deep: #fbfcff;
+  --muted: #ccdef1;
+  --line: #9dcff354;
+  --tint: #8bc6f013;
+  --shadow: 0 10px 24px #000d2559, inset 0 0 0 1px #8cd0ff30;
+  --control-ink: #052339;
+
+  &[data-season="spring"] {
+    --art: url("assets/seasons/spring-night.webp");
+    --paper: #161833;
+    --glass: #29284d;
+    --accent: #ffb6d6;
+    --strong: #a24573;
+    --ink: #fff3fc;
+    --muted: #ddd4eb;
+    --control-ink: #382138;
+  }
+  &[data-season="autumn"] {
+    --art: url("assets/seasons/autumn-night.webp");
+    --paper: #18172d;
+    --glass: #302939;
+    --accent: #ffc078;
+    --strong: #a65220;
+    --ink: #fff5ea;
+    --muted: #e4d7cc;
+    --control-ink: #381e15;
+  }
+  &[data-season="winter"] {
+    --art: url("assets/seasons/winter-night.webp");
+    --paper: #0c1937;
+    --glass: #182f55;
+    --accent: #8bf3dc;
+    --strong: #236879;
+    --light-accent: #d3ecff;
+  }
+  &[data-season="summer"] {
+    --art: url("assets/seasons/summer-night.webp");
+    --paper: #061b37;
+    --glass: #0b2744;
+    --accent: #76edf0;
+    --strong: #007f9b;
+    --dark-accent: #91faff;
+    --light-accent: #b6ffff;
+    --rim: #6cb6e78a;
+    --glow: linear-gradient(175deg, #9df3f0, #65e2e8 70%, #84f6fa);
+    --header-bg: linear-gradient(115deg, #061933, #04152f);
+    --card-bg: linear-gradient(130deg, #213f60eb, #0b2747ee 32%, #0b2f52ea 80%, #163959eb);
+    --active-bg: linear-gradient(160deg, #0586a5, #006680);
+    --mode-bg: linear-gradient(#2c607b, #204c68);
+    --dial-ring: linear-gradient(145deg, #a4fffc, #61dce7 82%, #95fff6);
+    --dial-bg: radial-gradient(ellipse at 50% 128%, #3973a8, #103963 36%, #082342 58%, #0e2e50);
+  }
+  &:is([data-season="spring"], [data-season="autumn"]) {
+    --light-accent: color-mix(in srgb, var(--accent) 45%, white);
+  }
+  &:not([data-season="summer"]) {
+    --dark-accent: color-mix(in srgb, var(--accent) 77%, white);
+    --line: color-mix(in srgb, var(--light-accent) 32%, transparent);
+    --tint: color-mix(in srgb, var(--light-accent) 8%, transparent);
+    --rim: color-mix(in srgb, var(--accent) 44%, transparent);
+    --glow: linear-gradient(175deg, var(--light-accent), var(--accent) 70%, var(--dark-accent));
+    --header-bg: linear-gradient(115deg, var(--paper), color-mix(in srgb, var(--glass) 50%, var(--paper)));
+    --card-bg: linear-gradient(130deg, var(--tint), transparent 32%, var(--tint)),
+               color-mix(in srgb, var(--glass) 92%, transparent);
+    --active-bg: linear-gradient(160deg, var(--strong), color-mix(in srgb, var(--strong) 72%, var(--paper)));
+    --mode-bg: color-mix(in srgb, var(--strong) 55%, var(--glass));
+    --dial-ring: linear-gradient(145deg, var(--light-accent), var(--accent) 82%, var(--dark-accent));
+    --dial-bg: radial-gradient(ellipse at 50% 128%, var(--strong), var(--paper) 60%, var(--glass));
+    --frame-rim: color-mix(in srgb, var(--accent) 62%, #b4c5ea);
+    --season-light: var(--light-accent);
+    --season-base: var(--paper);
+    --season-rim: var(--rim);
+    --season-soft: var(--tint);
+    --soft-glow: color-mix(in srgb, var(--accent) 16%, transparent);
+    --hover: color-mix(in srgb, var(--strong) 44%, var(--glass));
+
+    & .reader { filter: drop-shadow(0 3px 7px var(--soft-glow)); }
+  }
+
+  /* 关闭白天叠加的海鸥和热气球，使用一张完整夜景。 */
+  & body:has(#focus-view) .season-landscape {
+    position: fixed;
+    background: var(--paper);
+  }
+  & .season-landscape .painted-sky {
+    inset: 2.4% 0 0;
+    height: auto;
+    min-height: 0;
+    mask-image: none;
+  }
+  & body:has(#focus-view) .painted-sky::after { content: none; }
+  & .season-landscape::after {
+    background: radial-gradient(ellipse 29% 14% at 50% 14%, #00163866, transparent);
+  }
+  & #season-weather { opacity: .72; }
+  &[data-season="summer"] #season-weather { opacity: .46; }
+  @media (max-aspect-ratio: 1/1) {
+    & .season-landscape .painted-sky { background-size: cover; }
+  }
+  & .page-heading, & .page-heading p {
+    color: var(--deep);
+    text-shadow: 0 2px 6px #00112ca6;
+  }
+  & .header {
+    background: var(--header-bg);
+    box-shadow: inset 0 -1px var(--season-rim, #438bcc70);
+  }
+  & .brand-mark { background: var(--strong); }
+  & #light-toggle { color: var(--season-light, #b8faff); background: var(--season-soft, #68d9f316); }
+  & #light-toggle:hover { background: var(--soft-glow, #68d9f32b); }
+  & #light-toggle .icon { fill: var(--soft-glow, #96f8ff29); }
+  & .header-meta::before, & #manage-subjects-button::before,
+  & .stat::before, & .trend::before { border-color: var(--season-rim, #b3def59c); }
+  & #season-switch, & .mode-switch {
+    background: linear-gradient(180deg, #9ccfff1e, #abd8ff07);
+    box-shadow: inset 0 0 0 1.5px #7cbdf633, inset 0 0 18px #76b2e31f;
+  }
+  & #season-switch button, & .mode-switch button { color: var(--ink); }
+  & #season-switch button:not([aria-pressed="true"]):hover { background: #9eeaff16; }
+  & #season-switch button[aria-pressed="true"], & .pet-tool[aria-pressed="true"] {
+    color: white;
+    background: var(--active-bg);
+    box-shadow: inset 0 0 0 1.5px var(--season-rim, #74f5ff80), inset 0 0 10px var(--soft-glow, #80f5ff29);
+  }
+
+  /* 夜色玻璃与画框。 */
+  & .paper {
+    background: var(--card-bg);
+    border-color: var(--rim);
+  }
+  & .forest {
+    --edge: clamp(2px, .21cqi, 3px);
+    border-color: var(--season-base, #254661);
+    outline: var(--edge) solid var(--frame-rim, #93bcdf);
+    outline-offset: calc(-1 * var(--edge));
+    box-shadow: 0 10px 28px #000a214d;
+  }
+  & .pet-tool {
+    background: var(--season-base, #061f3cd6);
+    border-color: #b3e8fb99;
+    box-shadow: 0 2px 10px #00142b55;
+  }
+  & .mode-switch .active {
+    background: var(--mode-bg);
+    box-shadow: inset 0 0 0 1.5px var(--season-rim, #85efff7d), inset 0 0 12px var(--soft-glow, #80f5ff30);
+    color: white;
+    filter: none;
+  }
+  & .mode-switch button:disabled:not(.active) { opacity: .8; }
+  & .subject-field select:disabled { -webkit-text-fill-color: var(--ink); opacity: .9; }
+  & .subject-field option { background: var(--paper); color: var(--ink); }
+  & #manage-subjects-button:not(:hover), & #timer-kicker,
+  & .stat > span, & #week-calendar:not(:hover), & #date { color: var(--ink); }
+
+  /* 表盘下沿与外景共用一张画，亮部避开状态文字。 */
+  & .timer-dial {
+    background: var(--dial-ring);
+    box-shadow: 0 0 21px var(--soft-glow, #5dfcfa21);
+  }
+  & .timer-dial::before, & .dial-window {
+    background: var(--dial-bg);
+  }
+  & .dial-window::after {
+    inset: auto -6% -7%;
+    height: 67%;
+    mask-image: linear-gradient(transparent 38%, black 57%);
+  }
+  & .dial-ticks {
+    color: var(--season-light, #c2faff);
+    mask-image: linear-gradient(black 74%, transparent 80%);
+  }
+  & .dial-ticks::before { opacity: .72; }
+  & .dial-ticks::after { opacity: 1; }
+  & #state-pill, & #adjust-duration { text-shadow: 0 1px 5px #051730; }
+  & .start-button {
+    color: var(--control-ink);
+    background: var(--glow);
+    box-shadow: inset 0 1px 3px #efffffb8, 0 3px 17px var(--soft-glow, #49e5f434);
+  }
+  & .finish-button {
+    color: var(--ink);
+    border-color: var(--rim);
+    background: var(--season-soft, #0c3250b8);
+    box-shadow: inset 0 0 0 1px #82caf928;
+  }
+  & .finish-button:enabled:hover { background: var(--hover, #215576); }
+  & .week-day[aria-current] .week-bar { background: linear-gradient(var(--season-light, #b3fff8), var(--accent)); }
+  & .desk-pet-bubble, & .toast {
+    background: var(--season-base, #0b2a49f5);
+    color: var(--ink);
+    border-color: var(--rim);
+  }
+  &:not([data-season="summer"]) .study-reminder[data-season] {
+    --ink-pet: var(--ink);
+    --highlight: var(--accent);
+    --tint: var(--glass);
+    --cta-top: var(--strong);
+    --cta-bottom: color-mix(in srgb, var(--strong) 72%, var(--paper));
+  }
+  &[data-season="summer"] .study-reminder[data-season="summer"] {
+    --ink-pet: #f0f9ff;
+    --highlight: #8df6fa;
+    --tint: #103456;
+    --cta-top: #07859a;
+    --cta-bottom: #006a81;
+  }
+  & .study-reminder .reminder-bubble {
+    background: linear-gradient(140deg, var(--hover, #1d476a), var(--tint) 80%);
+    box-shadow: inset 0 0 0 1px #b5ecff6b;
+    filter: drop-shadow(0 5px 12px #020f2b66);
+  }
+
+  /* 学习记录、日历和科目管理。 */
+  & .session-row, & .subjects-archive, & .subject-manage-row { border-color: var(--line); }
+  & .overview-divider { color: #95b5ce; }
+  & .subject-stat-row:nth-child(3n+2) .subject-stat-fill { background: linear-gradient(90deg, #a9ccff, #76a3f6); }
+  & .subject-stat-row:nth-child(3n) .subject-stat-fill { background: linear-gradient(90deg, #ffe4bf, #f8bc7d); }
+  & .stats-range button:is(.active, [aria-selected="true"]) {
+    color: var(--control-ink);
+    background: var(--accent);
+  }
+  & dialog { background: var(--glass); border-color: var(--rim); box-shadow: 0 14px 70px #000b22b3; }
+  & dialog::backdrop { background: #010e2499; }
+  & #subject-name, & .duration-input input { background: var(--season-base, #051b31); }
+  & #subject-name::placeholder { color: #a4bdcf; }
+  & .subjects-message { color: var(--light-accent); }
+  & .subject-error { color: #ffbca8; }
+  & .subject-delete-button { color: #ffc0b0; background: #ff916a15; border-color: #ffaf895c; }
+  & .subject-delete-button:enabled:hover { background: #ff916a30; border-color: #ffaf89a6; }
+  & .subject-restore-button { color: var(--light-accent); background: var(--tint); }
+  & .subject-restore-button:enabled:hover, & .manager-add-button:enabled:hover,
+  & .outline-button:hover, & .calendar-today:hover, & .calendar-toolbar .icon-button:hover,
+  & .calendar-day:not(.is-selected):hover { background: var(--hover, #235577); }
+  & .calendar-day.has-study { background: var(--hover, #124560); border-color: var(--season-rim, #6ccddc78); }
+  & .calendar-day.is-outside { opacity: .55; }
+  & .calendar-day.is-today .calendar-day-number { text-decoration-color: var(--accent); }
+  & .calendar-day.is-selected {
+    background: var(--accent);
+    border-color: var(--light-accent);
+    opacity: 1;
+  }
+  & .calendar-day.is-selected :is(.calendar-day-number, .calendar-day-duration) {
+    color: var(--control-ink);
+    text-decoration-color: currentColor;
+  }
+}
+
+/* 首次加载和 WebGL 不可用时，使用同一相机下原模型的夜间画面。 */
+html[data-light="night"] .forest {
+  &[data-season="spring"] .world-spring {
+    --awake: url("assets/spring-night-poster.webp");
+    --rest: url("assets/spring-night-rest.webp");
+  }
+  &[data-season="autumn"] .world-autumn {
+    --awake: url("assets/autumn-night-poster.webp");
+    --rest: url("assets/autumn-night-rest.webp");
+  }
+  & :is(.world-spring, .world-autumn) {
+    background: var(--paper) var(--awake) center / cover no-repeat;
+    &:not([data-light]) canvas { visibility: hidden; }
+    &[data-ready="true"][data-light="night"] { background-image: none; }
+  }
+  &[data-state="paused"] :is(.world-spring, .world-autumn):not([data-light="night"][data-ready="true"]) {
+    background-image: var(--rest);
+  }
+}
+
+html[data-season="winter"][data-light="night"] .world-winter {
+  background-image: url("assets/penguin-night-poster.webp");
+}
+
+html[data-season="summer"][data-light="night"] {
+  /* 同一相机下的夜间首帧。加载时沿用原海豹图层，画布就绪后只保留海滩。 */
+  & .forest .world-summer {
+    --moon-beach: url("assets/summer-lagoon-moon.webp");
+    background-color: #0a3556;
+    background-image: var(--moon-beach);
+  }
+  & .world-summer:not([data-ready="true"]) {
+    background-image: url("assets/summer-seal-sleep-lagoon.webp"), var(--moon-beach);
+  }
+  & .forest[data-state="running"] .world-summer:not([data-ready="true"]) {
+    background-image: url("assets/summer-seal-awake-lagoon.webp"), var(--moon-beach);
+  }
+  & .world-summer:not([data-surf-status="playing"], [data-surf-status="paused"]) video {
+    visibility: hidden;
+  }
+  & .world-summer canvas { filter: url("#summer-moonlight"); }
+  @media (prefers-reduced-motion: reduce) {
+    & .world-summer[data-ready="true"] video { visibility: hidden; }
+  }
+}

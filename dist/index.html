@@ -1,121 +1,513 @@
 <!doctype html>
 <html lang="zh-CN">
+
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#284b34">
-  <meta name="description" content="萌宠监管：你专心学习，萌宠在旁边监督陪伴。用正计时或番茄钟积攒每一段专注，走开太久小企鹅可是会生气的。">
+  <meta name="theme-color" content="#f8feff">
+  <meta name="description" content="萌宠监管：你专心学习，萌宠在旁边监督陪伴。用正计时或番茄钟积攒每一段专注，走开太久小伙伴会提醒你回来。">
   <meta property="og:title" content="萌宠监管 · 让专注，自然发生">
-  <meta property="og:description" content="和你的森林伙伴一起，慢慢进步。">
+  <meta property="og:description" content="春夏秋冬，和四位小伙伴一起专注。">
   <title>萌宠监管 · 学习计时</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23244833'/%3E%3Cpath d='M8 23C8 11 17 7 25 7c0 11-6 18-15 17m1-3L21 11' fill='%23f6e5a8' stroke='%23f6e5a8' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E">
-  <link rel="preload" as="image" href="assets/golden-forest.jpeg">
-  <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="spring-scene.css?v=framed-20261109-2">
-  <link rel="stylesheet" href="summer-scene.css?v=seal-soft-wake">
-  <script src="app.js" defer></script>
-  <script src="companion-scene.js?v=summer-20261110" type="module"></script>
-  <script src="spring-scene.js?v=framed-20261109-2" type="module"></script>
-  <script src="summer-scene.js?v=summer-filmed-shore" type="module"></script>
-  <script src="season-switch.js" defer></script>
-  <script src="winter.js" defer></script>
-  <script src="desk-pet.js" defer></script>
-  <script src="face-watch.js" type="module"></script>
+  <link rel="icon" type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23244833'/%3E%3Cpath d='M8 23C8 11 17 7 25 7c0 11-6 18-15 17m1-3L21 11' fill='%23f6e5a8' stroke='%23f6e5a8' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css?v=companion-1">
+  <link rel="stylesheet" href="spring-scene.css?v=blossom-1">
+  <link rel="stylesheet" href="summer-scene.css?v=tide-3">
+  <link rel="stylesheet" href="autumn-scene.css?v=maple-1">
+  <link rel="stylesheet" href="home.css?v=chapter-2">
+  <script src="season-switch.js?v=season-light-1" defer></script>
+  <script src="app.js?v=summer-audio-1" defer></script>
+  <script src="spring-scene.js?v=season-light-1" type="module"></script>
+  <script src="summer-scene.js?v=season-light-1" type="module"></script>
+  <script src="autumn-scene.js?v=season-light-1" type="module"></script>
+  <script src="winter.js?v=season-light-1" defer></script>
+  <script src="season-weather.js?v=chapter-1" defer></script>
+  <link rel="stylesheet" href="desk-pet.css?v=frameless-2">
+  <script src="pet-frames.js?v=reminder-1" defer></script>
+  <script src="desk-pet.js?v=reminder-1" defer></script>
+  <link rel="stylesheet" href="reminder.css?v=1">
+  <link rel="stylesheet" href="night.css?v=1">
+  <link rel="stylesheet" href="ambient.css?v=seasons-3">
+  <script src="ambient.js?v=seasons-2" defer></script>
+  <script src="reminder-ui.js?v=1" defer></script>
+  <script src="reminders.js?v=1" defer></script>
+  <script src="face-watch.js?v=seasons-1" type="module"></script>
 </head>
+
 <body>
-  <svg class="svg-defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
-    <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M4 20C3 9 12 4 21 3c0 10-5 18-16 18" fill="currentColor" stroke="none"/><path d="m6 18 10-10" stroke="var(--leaf-vein,#fff7d7)" stroke-width="1.5"/></symbol>
-    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 4h1m3 0h1m3 0h1m-9 4h1m3 0h1"/></symbol>
-    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M5 20V12m7 8V5m7 15V9" stroke-width="3"/></symbol>
-    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
-    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 5C8 2 3 3 3 4v15c3-2 6-1 9 1 3-2 6-3 9-1V4c0-1-5-2-9 1Zm0 0v15"/></symbol>
-    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0 0 5M20 4v6h-6"/></symbol>
-    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></symbol>
-    <symbol id="i-settings" viewBox="0 0 24 24"><path d="m9 3-.6 2.1-2 .9-2-.5-1.6 2.7 1.4 1.7-.2 2.3-1.4 1.5 1.6 2.8 2.2-.3 1.9 1.1.5 2.3h3.3l.8-2.2 2-.8 2.2.3 1.7-2.7-1.5-1.7.1-2.1 1.4-1.7-1.6-2.8-2.2.4-1.9-1L12.7 3Z"/><circle cx="10.8" cy="10.9" r="3"/></symbol>
-    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
-    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
-    <symbol id="i-season" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M12 7c-3 0-5 2-5 5m5 2c2.5 0 4.5 1.5 5 4M3.5 9.5 12 12l8.5-2.5"/></symbol>
-    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4Z"/><circle cx="12" cy="13" r="3.5"/></symbol>
-    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
-  </defs></svg>
-  <canvas class="page-snow" id="page-snow" aria-hidden="true"></canvas><div class="page-glow" aria-hidden="true"></div>
+  <svg class="svg-defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <!-- 月光只改变海豹透明层的色温，保留亮部毛尖、轮廓和原有阴影。 -->
+      <filter id="summer-moonlight" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%">
+        <feComponentTransfer>
+          <feFuncR type="table" tableValues="0 .065 .145 .235 .346 .47 .595 .778 1" />
+          <feFuncG type="table" tableValues="0 .104 .205 .32 .434 .554 .694 .855 1" />
+          <feFuncB type="table" tableValues="0 .138 .266 .407 .535 .68 .781 .876 1" />
+        </feComponentTransfer>
+      </filter>
+      <symbol id="i-leaf" viewBox="0 0 24 24">
+        <path d="M4 20C3 9 12 4 21 3c0 10-5 18-16 18" fill="currentColor" stroke="none" />
+        <path d="m6 18 10-10" stroke="var(--leaf-vein,#fff7d7)" stroke-width="1.5" />
+      </symbol>
+      <symbol id="i-calendar" viewBox="0 0 24 24">
+        <rect x="3" y="5" width="18" height="16" rx="3" />
+        <path d="M7 3v4m10-4v4M3 10h18m-13 4h1m3 0h1m3 0h1m-9 4h1m3 0h1" />
+      </symbol>
+      <symbol id="i-chart" viewBox="0 0 24 24">
+        <path d="M5 20V12m7 8V5m7 15V9" stroke-width="3" />
+      </symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7v5l3 2" />
+      </symbol>
+      <symbol id="i-book" viewBox="0 0 24 24">
+        <path d="M12 5C8 2 3 3 3 4v15c3-2 6-1 9 1 3-2 6-3 9-1V4c0-1-5-2-9 1Zm0 0v15" />
+      </symbol>
+      <symbol id="i-reset" viewBox="0 0 24 24">
+        <path d="M20 10a8 8 0 1 0 0 5M20 4v6h-6" />
+      </symbol>
+      <symbol id="i-settings" viewBox="0 0 24 24">
+        <path
+          d="m9 3-.6 2.1-2 .9-2-.5-1.6 2.7 1.4 1.7-.2 2.3-1.4 1.5 1.6 2.8 2.2-.3 1.9 1.1.5 2.3h3.3l.8-2.2 2-.8 2.2.3 1.7-2.7-1.5-1.7.1-2.1 1.4-1.7-1.6-2.8-2.2.4-1.9-1L12.7 3Z" />
+        <circle cx="10.8" cy="10.9" r="3" />
+      </symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24">
+        <path d="M12 5v14M5 12h14" />
+      </symbol>
+      <symbol id="i-close" viewBox="0 0 24 24">
+        <path d="m6 6 12 12M6 18 18 6" />
+      </symbol>
+      <symbol id="i-camera" viewBox="0 0 24 24">
+        <path d="M4 8h3l2-3h6l2 3h3v11H4Z" />
+        <circle cx="12" cy="13" r="3.5" />
+      </symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24">
+        <path d="m9 5 7 7-7 7" />
+      </symbol>
+      <symbol id="i-paw" viewBox="0 0 24 24">
+        <g fill="currentColor" stroke="none">
+          <ellipse cx="4.3" cy="10" rx="2.55" ry="3.3" transform="rotate(-20 4 10)" />
+          <ellipse cx="9.4" cy="5.6" rx="2.35" ry="3.2" transform="rotate(-9 9 5)" />
+          <ellipse cx="15.6" cy="5.5" rx="2.28" ry="3.15" transform="rotate(13 15 5)" />
+          <ellipse cx="20" cy="10.6" rx="2.45" ry="3.15" transform="rotate(23 20 10)" />
+          <path
+            d="M5 18.8c-1-2.7 2-4 3.4-6.2C10 10 14 9.9 15.9 13c1.5 2.2 4.7 3.9 3.1 6.7-1.6 3.1-5.3.8-7 .8-1.6 0-5.6 2.3-7-1.7" />
+        </g>
+      </symbol>
+      <symbol id="i-spring" viewBox="0 0 24 24">
+        <path d="M10 10Q4.7 1.2 12 2q7.3-.8 2 8" transform="rotate(0 12 12)" />
+        <path d="M10 10Q4.7 1.2 12 2q7.3-.8 2 8" transform="rotate(72 12 12)" />
+        <path d="M10 10Q4.7 1.2 12 2q7.3-.8 2 8" transform="rotate(144 12 12)" />
+        <path d="M10 10Q4.7 1.2 12 2q7.3-.8 2 8" transform="rotate(216 12 12)" />
+        <path d="M10 10Q4.7 1.2 12 2q7.3-.8 2 8" transform="rotate(288 12 12)" />
+        <circle cx="12" cy="12" r="2.6" />
+      </symbol>
+      <symbol id="i-summer" viewBox="0 0 24 24">
+        <path
+          d="M5.7 13a6.3 6.3 0 0 1 12.6 0M12 1v2M2 12h1m18 0h1M4 4l1.7 1.7m12.6 0L20 4M2 16q2.5 2.3 5 0t5 0 5 0 5 0M2 20q2.5 2.3 5 0t5 0 5 0 5 0" />
+      </symbol>
+      <symbol id="i-autumn" viewBox="0 0 24 24">
+        <path
+          d="M12 2 9.4 7 6.2 5.3l1.05 6L3.9 9.1 3.3 12l-2 .4 5.1 4.2-.8 2.5L12 18l6.4 1.1-.8-2.5 5.1-4.2-2-.4-.6-2.9-3.35 2.2 1.05-6L14.6 7Z" />
+        <path d="M12 12v10" />
+      </symbol>
+      <symbol id="i-winter" viewBox="0 0 24 24">
+        <path transform="rotate(0 12 12)" d="M12 1v22M9 3l3 3 3-3M9 21l3-3 3 3" />
+        <path transform="rotate(60 12 12)" d="M12 1v22M9 3l3 3 3-3M9 21l3-3 3 3" />
+        <path transform="rotate(120 12 12)" d="M12 1v22M9 3l3 3 3-3M9 21l3-3 3 3" />
+      </symbol>
+      <symbol id="i-tomato" viewBox="0 0 24 24">
+        <path d="M12 7c7-3 11 2.4 9 8-1.3 3.5-4.5 6-9 6s-7.7-2.5-9-6c-2-5.6 2-11 9-8Z" />
+        <path d="M12 7a6 6 0 0 1 1.6-5M8.2 4.5 12 7 16 4.6M8 9l4-2 4 2M7 13v1" />
+      </symbol>
+      <symbol id="i-stopwatch" viewBox="0 0 24 24">
+        <circle cx="12" cy="13.2" r="8.3" />
+        <path d="M10 2h4m-2 0v3m6.3 2 1.6-1.8M12 13l3-3" />
+        <circle cx="12" cy="13" r="1" />
+      </symbol>
+      <symbol id="i-check" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9.4" />
+        <path d="m7.2 12 3.5 3.6 6.3-7" />
+      </symbol>
+      <symbol id="i-edit" viewBox="0 0 24 24">
+        <path d="M4 16.4 16.5 4c2.4-2.3 6.1 1.1 3.5 3.6L7.5 20 3 21l1-4.6ZM14 6.5l3.5 3.6" />
+      </symbol>
+      <symbol id="i-down" viewBox="0 0 24 24">
+        <path d="m6 9 6 6 6-6" />
+      </symbol>
+    </defs>
+  </svg>
+  <div class="season-landscape" aria-hidden="true">
+    <div class="painted-sky"></div>
+    <canvas id="season-weather"></canvas>
+  </div>
   <div class="app-shell">
-    <header class="header paper">
-      <a class="brand" href="./" aria-label="萌宠监管，学习计时首页"><span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-leaf"/></svg></span><span class="brand-name">萌宠监管</span><span class="brand-sub">学习计时</span></a>
-      <nav class="main-nav" aria-label="主导航"><button id="nav-focus" class="nav-button active" aria-pressed="true" type="button"><svg class="icon" aria-hidden="true"><use href="#i-leaf"/></svg><span>专注空间</span></button><button id="nav-records" class="nav-button" aria-pressed="false" type="button"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg><span>学习记录</span></button></nav>
-      <div class="header-meta"><button class="icon-button calendar-trigger" id="calendar-button" type="button" aria-label="学习日历" aria-haspopup="dialog" aria-controls="calendar-dialog" title="学习日历"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg></button><span id="date"></span><button class="icon-button" id="settings-button" type="button" aria-label="计时设置"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg></button></div>
+    <header class="header">
+      <div class="header-inner">
+        <a class="brand" href="./" aria-label="萌宠监管，学习计时首页"><span class="brand-mark"><svg class="icon"
+              aria-hidden="true">
+              <use href="#i-paw" />
+            </svg></span>萌宠监管</a>
+        <nav class="main-nav" aria-label="主导航">
+          <button id="nav-focus" class="nav-button active" aria-pressed="true" type="button">专注空间</button>
+          <button id="nav-records" class="nav-button" aria-pressed="false" type="button">学习记录</button>
+        </nav>
+        <div id="season-switch" role="group" aria-label="切换季节">
+          <button type="button" data-choice="spring" aria-pressed="false"><svg class="icon" aria-hidden="true">
+              <use href="#i-spring" />
+            </svg>春天</button>
+          <button type="button" data-choice="summer" aria-pressed="true"><svg class="icon" aria-hidden="true">
+              <use href="#i-summer" />
+            </svg>夏天</button>
+          <button type="button" data-choice="autumn" aria-pressed="false"><svg class="icon" aria-hidden="true">
+              <use href="#i-autumn" />
+            </svg>秋天</button>
+          <button type="button" data-choice="winter" aria-pressed="false"><svg class="icon" aria-hidden="true">
+              <use href="#i-winter" />
+            </svg>冬天</button>
+        </div>
+        <div class="header-meta">
+          <button type="button" class="sound-entry" id="sound-entry" aria-expanded="false"
+            aria-controls="sound-panel" aria-label="环境音" title="环境音" data-playing="false">
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M2 12v1m4-6v10m4-14v18m4-15v12m4-9v6m4-4v2"/>
+            </svg>
+            <span>环境音</span>
+          </button>
+          <section class="sound-panel" id="sound-panel" aria-label="环境音" data-mix="day" data-playing="false" hidden>
+            <svg class="svg-defs" aria-hidden="true" focusable="false">
+              <symbol id="snd-waves" viewBox="0 0 24 24">
+                <path d="M2 6q2.5 2.5 5 0t5 0t5 0t5 0M2 12q2.5 2.5 5 0t5 0t5 0t5 0M2 18q2.5 2.5 5 0t5 0t5 0t5 0"/>
+              </symbol>
+              <symbol id="snd-wind" viewBox="0 0 24 24">
+                <path d="M3 8h9a3 3 0 1 0-3-3M2 12h17a3 3 0 1 0-3-3M5 16h9a3 3 0 1 1-3 3"/>
+              </symbol>
+              <symbol id="snd-bird" viewBox="0 0 24 24">
+                <path d="M2 18c6-1 6-7 11-11a4.2 4.2 0 0 1 7 3l2 1-3 1c-.7 5-6 7.5-12 6l-4 3M5 17c3 0 6-1 8-4M16.8 9.8h.1"/>
+              </symbol>
+              <symbol id="snd-gull" viewBox="0 0 24 24">
+                <path d="M2 18c6-1 6-7 11-11a4.2 4.2 0 0 1 7 3l2 1-3 1c-.7 5-6 7.5-12 6l-4 3M5 17c3 0 6-1 8-4M16.8 9.8h.1"/>
+              </symbol>
+              <symbol id="snd-insect" viewBox="0 0 24 24">
+                <path d="M8 9C5 6 3 8 3 11s3 4 6 3M15 9c3-3 6-2 6 1.5s-3 5-6 3.5M10 6 7 3m7 3 3-3M8 18l-3 2m11-2 3 2"/><ellipse cx="12" cy="13" rx="3.5" ry="7"/><path d="M9 11h6m-6 4h6"/>
+              </symbol>
+              <symbol id="snd-frog" viewBox="0 0 24 24">
+                <path d="M4.6 9a4 4 0 1 1 7-3.1h.8a4 4 0 1 1 7 3.1C21 10.1 22 11.7 22 13.5c0 4-4.5 7-10 7s-10-3-10-7C2 11.7 3 10.1 4.6 9Z"/><path d="M7.6 6.7h.1m8.6 0h.1M7 14c3 2.8 7 2.8 10 0"/>
+              </symbol>
+              <symbol id="snd-leaf" viewBox="0 0 24 24">
+                <path d="M20.8 3.1c-4.1 2.6-10.7.5-15 5.3a7.3 7.3 0 0 0 10.1 10.4c4.8-4.1 4.2-9.6 4.9-15.7ZM3 21l11.5-11.4"/>
+              </symbol>
+              <symbol id="snd-fire" viewBox="0 0 24 24">
+                <path d="M12 2c1 6-6 6-5 11-1.6-.4-2.2-1.7-2.3-2.8C1.4 17 6.7 22 12 22c7.2 0 10.9-7.5 5.2-14.4-.2 1.7-.7 2.7-1.8 3.3C16 6.5 15 4 12 2Z"/><path d="M11 21.7C6.5 18 12 16.3 12 13c4.2 4.5 3.4 6.9 1 8.7"/>
+              </symbol>
+              <symbol id="snd-snow" viewBox="0 0 24 24">
+                <path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 4l3 3 3-3M9 20l3-3 3 3M3.6 10.5l4-1.1L6.5 5.5m11 13-1.1-3.9 4-1.1M6.5 18.5l1.1-3.9-4-1.1M20.4 10.5l-4-1.1 1.1-3.9"/>
+              </symbol>
+              <symbol id="snd-pine" viewBox="0 0 24 24">
+                <path d="M12 2 6 9h3l-5 5h4l-5 5h18l-5-5h4l-5-5h3L12 2Zm0 17v3"/>
+              </symbol>
+            </svg>
+            <div class="snd-sky">
+              <div class="snd-title">
+                <div class="snd-status" role="status">
+                  <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M3 14v-2a9 9 0 0 1 18 0v2M8 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h1a2 2 0 0 1 2 2Zm13 0v5a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h1a2 2 0 0 1 2 2Z"/>
+                  </svg>
+                  <span>未播放</span>
+                </div>
+                <strong>晴日海湾</strong>
+              </div>
+              <svg class="snd-wave" width="124" height="36" viewBox="0 0 124 36" aria-hidden="true">
+                <path d="M2 16v4m5-6v8m5-10v12m5-9v6m5-11v16m5-20v24m5-18v12m5-16v20m5-15v10m5-8v6m5-9v12m5-18v24m5-28v32m5-27v22m5-17v12m5-15v18m5-13v8m5-9v10m5-13v16m5-12v8m5-6v4m5-6v8m5-6v4m5-5v6m5-4v2"/>
+              </svg>
+              <button type="button" class="snd-play" aria-label="播放环境音" title="播放环境音">
+                <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+                  <path class="snd-start" d="M7 4v16l13-8Z"/>
+                  <path class="snd-pause" d="M5 4h4v16H5ZM15 4h4v16h-4Z"/>
+                </svg>
+              </button>
+            </div>
+            <div class="snd-body">
+              <div class="snd-row">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#snd-waves"/></svg>
+                <label for="sound-waves">海浪</label>
+                <input id="sound-waves" type="range" min="0" max="100" value="60" style="--level:60%">
+                <output class="snd-val" for="sound-waves" aria-hidden="true">60%</output>
+              </div>
+              <div class="snd-row">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#snd-wind"/></svg>
+                <label for="sound-breeze">海风</label>
+                <input id="sound-breeze" type="range" min="0" max="100" value="25" style="--level:25%">
+                <output class="snd-val" for="sound-breeze" aria-hidden="true">25%</output>
+              </div>
+              <div class="snd-row">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#snd-gull"/></svg>
+                <label for="sound-fauna">海鸥</label>
+                <input id="sound-fauna" type="range" min="0" max="100" value="12" style="--level:12%">
+                <output class="snd-val" for="sound-fauna" aria-hidden="true">12%</output>
+              </div>
+              <div class="snd-settings">
+                <label>跟随昼夜<input id="sound-match" type="checkbox" role="switch" checked></label>
+                <label>随计时播放<input id="sound-timer" type="checkbox" role="switch" checked></label>
+              </div>
+            </div>
+          </section>
+          <button class="icon-button" id="light-toggle" type="button" aria-label="夜间模式"
+            aria-pressed="false" title="切换到夜晚">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M20.9 14.1A9.1 9.1 0 0 1 9.9 3.1a9.1 9.1 0 1 0 11 11Z" />
+            </svg>
+          </button>
+          <button class="icon-button" id="calendar-button" type="button" aria-label="学习日历" aria-haspopup="dialog"
+            aria-controls="calendar-dialog" title="学习日历"><svg class="icon" aria-hidden="true">
+              <use href="#i-calendar" />
+            </svg></button>
+          <button class="icon-button" id="settings-button" type="button" aria-label="计时与动效设置" aria-haspopup="dialog"
+            aria-controls="settings-dialog" title="计时与动效设置"><svg class="icon" aria-hidden="true">
+              <use href="#i-settings" />
+            </svg></button>
+        </div>
+      </div>
     </header>
     <main>
-      <div class="page-heading"><div><h1>今天，也一起专注吧。</h1><p>你专心学习，小伙伴静静陪你。</p></div><img class="heading-sprig" src="assets/botanical-sprig.svg" alt="" aria-hidden="true"></div>
+      <div class="page-heading" aria-live="polite">
+        <h1 id="season-title">盛夏海湾</h1>
+        <p id="season-description">海风翻开书页，小海豹陪你听浪。</p>
+      </div>
       <section id="focus-view" aria-label="专注空间">
         <div class="workspace">
-          <div class="forest gold-frame" id="forest" data-state="idle" data-season="summer">
-            <div class="scene-images" aria-hidden="true"><img class="scene awake" src="assets/awake.jpeg" alt=""><img class="scene sleeping" src="assets/sleeping.jpeg" alt=""></div>
-            <div id="world-3d" class="world-3d"></div><div id="world-summer" class="world-summer" role="img" aria-label="夏天的绒毛白海豹与海浪沙滩"></div><div id="world-spring" class="world-spring" role="img" aria-label="春天的绒毛小猪与樱花花园"></div><div id="world-winter" class="world-winter" role="img" aria-label="冬天的小企鹅：学习时走路，暂停时坐下休息"><video class="penguin-clip" data-clip="walk" muted playsinline preload="none" loop><source src="assets/penguin-walk.webm" type="video/webm"><source src="assets/penguin-walk.mp4" type="video/mp4"></video><video class="penguin-clip" data-clip="sit-down" muted playsinline preload="none"><source src="assets/penguin-sit-down.webm" type="video/webm"><source src="assets/penguin-sit-down.mp4" type="video/mp4"></video><video class="penguin-clip" data-clip="sit-idle" muted playsinline preload="none" loop><source src="assets/penguin-sit-idle.webm" type="video/webm"><source src="assets/penguin-sit-idle.mp4" type="video/mp4"></video><video class="penguin-clip" data-clip="stand-up" muted playsinline preload="none"><source src="assets/penguin-stand-up.webm" type="video/webm"><source src="assets/penguin-stand-up.mp4" type="video/mp4"></video></div><div class="scene-shade" aria-hidden="true"></div>
-            <div class="speech" id="speech">我先眯一会儿…</div>
-            <div class="sleep-letters" aria-hidden="true"><span>z</span><span>z</span><span>Z</span></div>
-            <div class="scene-caption"><svg class="icon" aria-hidden="true"><use href="#i-leaf"/></svg><span id="animal-status">开始学习，唤醒你的森林伙伴</span></div>
-            <span class="sr-only" id="scene-icon" aria-hidden="true">☾</span><span class="scene-credit" id="view-hint">轻拖看立体细节</span>
-            <div class="angry-pet" id="angry-pet" hidden aria-hidden="true"><span class="angry-pet-bubble"></span><canvas width="192" height="192"></canvas></div>
-            <span class="sr-only" id="activity-label" aria-live="off">休息中</span>
-            <div class="scene-tools"><button class="scene-tool face-watch" id="face-watch" type="button" hidden aria-pressed="false" aria-label="离开检测：学习时用摄像头看看你还在不在，离开太久小企鹅会生气" title="离开检测：学习时用摄像头看看你还在不在（点击开启）"><svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg></button><button class="scene-tool desk-pet-summon" id="desk-pet-summon" type="button" hidden aria-pressed="false" aria-label="桌宠小企鹅：弹出总在最前面的小窗口，切到别的软件也会陪着你" title="桌宠小企鹅：切到别的软件也会陪着你">🐧</button></div><button class="activity-label season-switch" id="season-switch" type="button" aria-label="切换季节，当前：夏天" title="切换季节"><svg class="icon" aria-hidden="true"><use href="#i-season"/></svg><span id="season-name">夏天</span></button>
+          <div class="forest" id="forest" data-state="idle" data-season="summer">
+            <div id="world-summer" class="world-summer" role="img" aria-label="玻璃海湾里，白海豹趴在清澈的浅滩上，学习时睁眼，暂停时休息">
+            </div>
+            <div id="world-spring" class="world-spring" role="img" aria-label="春日溪畔，毛茸茸的小猪站在樱花树下"></div>
+            <div id="world-autumn" class="world-autumn" role="img" aria-label="秋日小径，头顶枫叶的小狐狸在陪你学习"></div>
+            <div id="world-winter" class="world-winter" role="img" aria-label="雪山湖畔，红围巾雪人陪着小企鹅。学习时小企鹅走路，暂停时坐下休息"><video
+                class="penguin-clip" data-clip="walk" muted playsinline preload="none" loop>
+                <source src="assets/penguin-walk.webm?v=snow-lake-1" type="video/webm">
+                <source src="assets/penguin-walk.mp4?v=snow-lake-1" type="video/mp4">
+              </video><video class="penguin-clip" data-clip="sit-down" muted playsinline preload="none">
+                <source src="assets/penguin-sit-down.webm?v=snow-lake-1" type="video/webm">
+                <source src="assets/penguin-sit-down.mp4?v=snow-lake-1" type="video/mp4">
+              </video><video class="penguin-clip" data-clip="sit-idle" muted playsinline preload="none" loop>
+                <source src="assets/penguin-sit-idle.webm?v=snow-lake-1" type="video/webm">
+                <source src="assets/penguin-sit-idle.mp4?v=snow-lake-1" type="video/mp4">
+              </video><video class="penguin-clip" data-clip="stand-up" muted playsinline preload="none">
+                <source src="assets/penguin-stand-up.webm?v=snow-lake-1" type="video/webm">
+                <source src="assets/penguin-stand-up.mp4?v=snow-lake-1" type="video/mp4">
+              </video></div>
+            <span class="sr-only" id="animal-status"></span>
+            <div class="angry-pet" id="angry-pet" hidden aria-hidden="true"><span
+                class="angry-pet-bubble"></span><canvas width="192" height="192"></canvas></div>
+            <div class="pet-tools"><button class="pet-tool face-watch" id="face-watch" type="button" hidden
+                aria-pressed="false" aria-label="离开检测：学习时用摄像头看看你还在不在，离开太久桌宠会提醒你" title="离开检测：学习时用摄像头看看你还在不在（点击开启）"><svg
+                  class="icon" aria-hidden="true">
+                  <use href="#i-camera" />
+                </svg></button><button class="pet-tool desk-pet-summon" id="desk-pet-summon" type="button" hidden
+                aria-pressed="false" aria-label="召唤当前季节的桌宠" title="召唤当前季节的桌宠"><svg class="icon" aria-hidden="true">
+                  <use href="#i-paw" />
+                </svg></button></div>
           </div>
-          <section class="timer-panel paper gold-frame" aria-label="学习计时器">
-            <img class="panel-sprig panel-sprig-top" src="assets/botanical-sprig.svg" alt="" aria-hidden="true">
-            <img class="panel-sprig panel-sprig-bottom" src="assets/botanical-sprig.svg" alt="" aria-hidden="true">
-            <div class="timer-top"><h2>本次专注</h2><span class="state-pill" id="state-pill">准备开始</span></div>
-            <div class="mode-switch" role="tablist" aria-label="计时方式"><button id="mode-stopwatch" class="active" role="tab" aria-selected="true" type="button">正计时</button><button id="mode-pomodoro" role="tab" aria-selected="false" type="button">番茄钟</button></div>
-            <div class="subject-picker"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg><label class="sr-only" for="subject-select">学习科目</label><select id="subject-select"><option value="">选择学习科目</option><option value="阅读">阅读</option><option value="英语">英语</option><option value="数学">数学</option><option value="编程">编程</option><option value="其他">其他学习</option><option value="__add_subject__">＋ 添加学习科目…</option></select><svg class="icon subject-chevron" aria-hidden="true"><use href="#i-chevron"/></svg><button id="manage-subjects-button" class="subject-manage-button" type="button" aria-label="管理学习科目" aria-haspopup="dialog" aria-controls="subjects-dialog" title="添加、删除学习科目">管理</button></div>
-            <div class="timer-dial"><div class="dial-ring" aria-hidden="true"></div><div class="dial-ticks" aria-hidden="true"></div><img class="dial-sprig dial-sprig-left" src="assets/botanical-sprig.svg" alt="" aria-hidden="true"><img class="dial-sprig dial-sprig-right" src="assets/botanical-sprig.svg" alt="" aria-hidden="true"><p class="sr-only" id="timer-kicker">你的专注时光</p><output class="timer" id="timer" aria-live="off" aria-label="本次学习时长">00:00:00</output><p class="timer-message" id="timer-message">每一分钟，都在慢慢积累</p></div>
-            <div class="actions"><button class="start-button" id="toggle" type="button"><svg class="button-icon" id="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 10 7-10 7Z"/></svg><span id="toggle-label">开始学习</span></button><button class="finish-button" id="finish" type="button"><svg class="icon" aria-hidden="true"><use href="#i-reset"/></svg><span id="finish-label">重置</span></button></div>
-            <p class="timer-tip"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>暂停时，小伙伴也会睡个小觉。</p>
+          <section class="timer-panel paper" aria-label="学习计时器">
+            <div class="mode-switch" role="group" aria-label="计时方式">
+              <button id="mode-pomodoro" class="active" aria-pressed="true" type="button"><svg class="icon"
+                  aria-hidden="true">
+                  <use href="#i-tomato" />
+                </svg>番茄钟</button>
+              <button id="mode-stopwatch" aria-pressed="false" type="button"><svg class="icon" aria-hidden="true">
+                  <use href="#i-stopwatch" />
+                </svg>正计时</button>
+            </div>
+            <div class="subject-picker">
+              <label for="subject-select"><svg class="icon" aria-hidden="true">
+                  <use href="#i-book" />
+                </svg><span class="sr-only">学习科目</span></label>
+              <span class="subject-field"><select id="subject-select">
+                  <option value="">选择科目</option>
+                  <option value="阅读" selected>阅读</option>
+                  <option value="英语">英语</option>
+                  <option value="数学">数学</option>
+                  <option value="编程">编程</option>
+                  <option value="其他">其他学习</option>
+                  <option value="__add_subject__">＋ 添加学习科目…</option>
+                </select><svg class="icon" aria-hidden="true">
+                  <use href="#i-down" />
+                </svg></span>
+              <button id="manage-subjects-button" type="button" aria-haspopup="dialog"
+                aria-controls="subjects-dialog">管理科目</button>
+            </div>
+            <div class="timer-dial">
+              <div class="dial-window" aria-hidden="true"></div>
+              <div class="dial-ticks" aria-hidden="true"></div>
+              <span id="timer-kicker">专注时长</span>
+              <output id="timer" aria-live="off" aria-label="本次专注剩余时间">25:00</output>
+              <button type="button" id="adjust-duration" aria-haspopup="dialog" aria-controls="settings-dialog"><svg
+                  class="icon" aria-hidden="true">
+                  <use href="#i-edit" />
+                </svg>调整时长</button>
+              <span id="state-pill" hidden>准备开始</span>
+            </div>
+            <div class="actions"><button class="start-button" id="toggle" type="button"><svg class="button-icon"
+                  id="play-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m9 5 10 7-10 7Z" />
+                </svg><span id="toggle-label">开始学习</span></button><button hidden class="finish-button" id="finish"
+                type="button"><svg class="icon" aria-hidden="true">
+                  <use href="#i-reset" />
+                </svg><span id="finish-label">重置</span></button></div>
           </section>
         </div>
       </section>
-      <section class="today-panel paper gold-frame" aria-labelledby="today-heading"><img class="today-sprig" src="assets/botanical-sprig.svg" alt="" aria-hidden="true"><div class="today-title"><span class="sun-icon"><svg class="icon" aria-hidden="true"><use href="#i-sun"/></svg></span><div><h2 id="today-heading">今天的积累</h2><p id="today-note">每一小段专注，都算数。</p></div></div><div class="stat"><span>学习时间</span><strong id="today-total">0<span> 分钟</span></strong></div><div class="stat"><span>完成学习</span><strong id="today-count">0<span> 次</span></strong></div><p class="today-aside"><img src="assets/botanical-sprig.svg" alt="" aria-hidden="true"><span>和小伙伴一起，慢慢进步。</span></p></section>
-      <section id="records-view" class="records-view paper gold-frame" aria-labelledby="sessions-heading" hidden>
+      <section class="today-panel paper" aria-labelledby="today-heading">
+        <div class="today-title">
+          <div class="reader" aria-hidden="true"></div>
+          <div>
+            <h2 id="today-heading">今日专注</h2>
+            <p id="date"></p>
+          </div>
+        </div>
+        <div class="stat"><span><svg class="icon" aria-hidden="true">
+              <use href="#i-clock" />
+            </svg>学习时长</span><strong id="today-total">0<span> 分钟</span></strong></div>
+        <div class="stat"><span><svg class="icon" aria-hidden="true">
+              <use href="#i-check" />
+            </svg>完成专注</span><strong id="today-count">0<span> 次</span></strong></div>
+        <div class="trend">
+          <button id="week-calendar" type="button" aria-haspopup="dialog" aria-controls="calendar-dialog"
+            aria-label="近七天，查看学习日历">近七天<svg class="icon" aria-hidden="true">
+              <use href="#i-chevron" />
+            </svg></button>
+          <span id="week-chart" role="group" aria-label="近七天学习时间"></span>
+        </div>
+      </section>
+      <section id="records-view" class="records-view paper" aria-labelledby="sessions-heading" hidden>
         <section class="subject-stats" id="subject-stats" aria-labelledby="subject-stats-heading">
-          <div class="subject-stats-heading"><div><p class="section-eyebrow">每一份努力，都有自己的去处</p><h2 id="subject-stats-heading">科目统计</h2></div><button id="records-manage-subjects" class="outline-button" type="button" aria-haspopup="dialog" aria-controls="subjects-dialog"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg>管理科目</button></div>
-          <div class="subject-stats-toolbar"><div class="stats-range" role="tablist" aria-label="科目统计范围"><button id="subject-stats-all" type="button" role="tab" class="active" aria-selected="true">全部累计</button><button id="subject-stats-today" type="button" role="tab" aria-selected="false">今日</button></div><p class="subject-stats-overview">合计 <strong id="subject-stats-total">0 秒</strong><span class="overview-divider">·</span><span id="subject-stats-count">0</span> 个分类</p></div>
+          <div class="subject-stats-heading">
+            <div>
+              <p class="section-eyebrow">每一份努力，都有自己的去处</p>
+              <h2 id="subject-stats-heading">科目统计</h2>
+            </div><button id="records-manage-subjects" class="outline-button" type="button" aria-haspopup="dialog"
+              aria-controls="subjects-dialog"><svg class="icon" aria-hidden="true">
+                <use href="#i-book" />
+              </svg>管理科目</button>
+          </div>
+          <div class="subject-stats-toolbar">
+            <div class="stats-range" role="tablist" aria-label="科目统计范围"><button id="subject-stats-all" type="button"
+                role="tab" class="active" aria-selected="true">全部累计</button><button id="subject-stats-today"
+                type="button" role="tab" aria-selected="false">今日</button></div>
+            <p class="subject-stats-overview">合计 <strong id="subject-stats-total">0 秒</strong><span
+                class="overview-divider">·</span><span id="subject-stats-count">0</span> 个分类</p>
+          </div>
           <div class="subject-stats-list" id="subject-stats-list" aria-label="按学习科目累计的时长"></div>
           <p class="subject-stats-note">包含本次已累计的学习时间，暂停不计入。未选择科目或早期缺少科目信息的记录，计入「未分类」。</p>
         </section>
-        <div class="section-heading history-heading"><div><p class="section-eyebrow">一点一滴，积攒成光</p><h2 id="sessions-heading">学习足迹</h2></div><span id="storage-note">记录保存在此设备</span></div><div id="sessions" class="sessions"><div class="empty-record"><svg class="icon" aria-hidden="true"><use href="#i-leaf"/></svg><p>还没有学习记录，和小伙伴开始第一段专注吧。</p></div></div></section>
+        <div class="section-heading history-heading">
+          <div>
+            <p class="section-eyebrow">一点一滴，积攒成光</p>
+            <h2 id="sessions-heading">学习足迹</h2>
+          </div><span id="storage-note">记录保存在此设备</span>
+        </div>
+        <div id="sessions" class="sessions">
+          <div class="empty-record"><svg class="icon" aria-hidden="true">
+              <use href="#i-leaf" />
+            </svg>
+            <p>还没有学习记录，和小伙伴开始第一段专注吧。</p>
+          </div>
+        </div>
+      </section>
     </main>
-    <footer><span></span><svg class="icon" aria-hidden="true"><use href="#i-leaf"/></svg><p>让专注，自然发生。</p><span></span></footer>
-    <div class="toast" id="toast" role="status" aria-live="polite"></div><div class="sr-only" id="announcement" aria-live="polite"></div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <div class="sr-only" id="announcement" aria-live="polite"></div>
   </div>
-  <dialog id="settings-dialog" aria-labelledby="settings-heading"><div class="dialog-heading"><h2 id="settings-heading">给专注一点空间</h2><button class="icon-button" id="settings-close" type="button" aria-label="关闭设置"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div><p class="dialog-note">找到适合自己的节奏，慢慢来就好。</p><form id="settings-form"><label for="pomodoro-minutes">每次番茄钟时长</label><div class="duration-input"><input id="pomodoro-minutes" type="number" min="5" max="120" step="1" value="25" required><span>分钟</span></div><p class="settings-hint">可设置 5–120 分钟；本次学习结束后可以调整。</p><button class="start-button" type="submit">保存设置</button></form></dialog>
+  <dialog id="settings-dialog" aria-labelledby="settings-heading">
+    <div class="dialog-heading">
+      <h2 id="settings-heading">计时与动效设置</h2><button class="icon-button" id="settings-close" type="button"
+        aria-label="关闭设置"><svg class="icon" aria-hidden="true">
+          <use href="#i-close" />
+        </svg></button>
+    </div>
+    <label class="motion-option" for="ambient-motion">四季背景动效<input type="checkbox" id="ambient-motion" checked></label>
+    <form id="settings-form"><label for="pomodoro-minutes">每次番茄钟时长</label>
+      <div class="duration-input"><input id="pomodoro-minutes" type="number" min="5" max="120" step="1" value="25"
+          required><span>分钟</span></div>
+      <p class="settings-hint">可设置 5–120 分钟；本次学习结束后可以调整。</p><button class="start-button" type="submit">保存设置</button>
+    </form>
+  </dialog>
 
   <dialog id="calendar-dialog" aria-labelledby="calendar-heading" aria-describedby="calendar-intro">
-    <div class="dialog-heading"><div class="calendar-title"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg><h2 id="calendar-heading">学习日历</h2></div><button class="icon-button" id="calendar-close" type="button" aria-label="关闭学习日历"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <div class="dialog-heading">
+      <div class="calendar-title"><svg class="icon" aria-hidden="true">
+          <use href="#i-calendar" />
+        </svg>
+        <h2 id="calendar-heading">学习日历</h2>
+      </div><button class="icon-button" id="calendar-close" type="button" aria-label="关闭学习日历"><svg class="icon"
+          aria-hidden="true">
+          <use href="#i-close" />
+        </svg></button>
+    </div>
     <p class="dialog-note" id="calendar-intro">把每天的专注，慢慢收藏起来。</p>
-    <div class="calendar-toolbar"><button class="icon-button calendar-prev" id="calendar-prev" type="button" aria-label="上个月"><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></button><h3 id="calendar-month" aria-live="polite"></h3><button class="icon-button" id="calendar-next" type="button" aria-label="下个月"><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></button><button class="calendar-today" id="calendar-today" type="button">今天</button></div>
+    <div class="calendar-toolbar"><button class="icon-button calendar-prev" id="calendar-prev" type="button"
+        aria-label="上个月"><svg class="icon" aria-hidden="true">
+          <use href="#i-chevron" />
+        </svg></button>
+      <h3 id="calendar-month" aria-live="polite"></h3><button class="icon-button" id="calendar-next" type="button"
+        aria-label="下个月"><svg class="icon" aria-hidden="true">
+          <use href="#i-chevron" />
+        </svg></button><button class="calendar-today" id="calendar-today" type="button">今天</button>
+    </div>
     <div class="calendar-month-summary">本月专注 <strong id="calendar-month-total">0 秒</strong></div>
-    <div class="calendar-weekdays" aria-hidden="true"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+    <div class="calendar-weekdays" aria-hidden="true">
+      <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+    </div>
     <div class="calendar-grid" id="calendar-grid" role="group" aria-label="选择日期"></div>
-    <div class="calendar-selection"><h3 id="calendar-selected-date"></h3><strong id="calendar-day-total">0 秒</strong><p id="calendar-day-note"></p></div>
+    <div class="calendar-selection">
+      <h3 id="calendar-selected-date"></h3><strong id="calendar-day-total">0 秒</strong>
+      <p id="calendar-day-note"></p>
+    </div>
     <p class="calendar-footnote">每天自动累计，暂停时间不计入。</p>
   </dialog>
   <dialog id="subject-dialog" aria-labelledby="subject-heading" aria-describedby="subject-help">
-    <div class="dialog-heading"><h2 id="subject-heading">添加学习科目</h2><button class="icon-button" id="subject-close" type="button" aria-label="关闭添加科目"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <div class="dialog-heading">
+      <h2 id="subject-heading">添加学习科目</h2><button class="icon-button" id="subject-close" type="button"
+        aria-label="关闭添加科目"><svg class="icon" aria-hidden="true">
+          <use href="#i-close" />
+        </svg></button>
+    </div>
     <p class="dialog-note" id="subject-help">给这段专注起个名字，例如「高等数学」或「读书」。</p>
-    <form id="subject-form"><label for="subject-name">科目名称</label><input id="subject-name" name="subject" type="text" placeholder="输入你想学习的科目" maxlength="60" required autocomplete="off"><p class="subject-error" id="subject-error" role="alert"></p><p class="subject-hint">最多 30 个字符，添加后会保留在科目列表中。</p><div class="subject-actions"><button class="finish-button" id="subject-cancel" type="button">取消</button><button class="start-button" type="submit">添加并选择</button></div></form>
+    <form id="subject-form"><label for="subject-name">科目名称</label><input id="subject-name" name="subject" type="text"
+        placeholder="输入你想学习的科目" maxlength="60" required autocomplete="off">
+      <p class="subject-error" id="subject-error" role="alert"></p>
+      <p class="subject-hint">最多 30 个字符，添加后会保留在科目列表中。</p>
+      <div class="subject-actions"><button class="finish-button" id="subject-cancel" type="button">取消</button><button
+          class="start-button" type="submit">添加并选择</button></div>
+    </form>
   </dialog>
 
   <dialog id="subjects-dialog" aria-labelledby="subjects-heading" aria-describedby="subjects-help">
-    <div class="dialog-heading"><h2 id="subjects-heading">管理学习科目</h2><button class="icon-button" id="subjects-close" type="button" aria-label="关闭科目管理"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <div class="dialog-heading">
+      <h2 id="subjects-heading">管理学习科目</h2><button class="icon-button" id="subjects-close" type="button"
+        aria-label="关闭科目管理"><svg class="icon" aria-hidden="true">
+          <use href="#i-close" />
+        </svg></button>
+    </div>
     <p class="dialog-note" id="subjects-help">把想学的事放进列表，一点一点积累。</p>
-    <button class="manager-add-button" id="subjects-add-button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>添加科目</button>
+    <button class="manager-add-button" id="subjects-add-button" type="button"><svg class="icon" aria-hidden="true">
+        <use href="#i-plus" />
+      </svg>添加科目</button>
     <p id="subjects-message" class="subjects-message" role="status" aria-live="polite"></p>
-    <h3 class="subjects-list-heading">当前科目</h3><div id="subjects-active-list" class="subjects-manage-list"></div>
-    <details id="subjects-archived-section" class="subjects-archive" hidden><summary>已删除的科目（可恢复）</summary><div id="subjects-archived-list" class="subjects-manage-list"></div></details>
-    <p class="subjects-retention-note"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg><span>删除只会将科目移出选择列表，历史记录和累计时长都会保留。</span></p>
+    <h3 class="subjects-list-heading">当前科目</h3>
+    <div id="subjects-active-list" class="subjects-manage-list"></div>
+    <details id="subjects-archived-section" class="subjects-archive" hidden>
+      <summary>已删除的科目（可恢复）</summary>
+      <div id="subjects-archived-list" class="subjects-manage-list"></div>
+    </details>
+    <p class="subjects-retention-note"><svg class="icon" aria-hidden="true">
+        <use href="#i-clock" />
+      </svg><span>删除只会将科目移出选择列表，历史记录和累计时长都会保留。</span></p>
   </dialog>
-  <div id="desk-pet" class="desk-pet" hidden role="img" aria-label="桌宠小企鹅：学习时走路，暂停时坐下休息">
+  <div id="desk-pet" class="desk-pet" hidden role="group" aria-label="四季桌宠">
     <span class="desk-pet-bubble" aria-live="polite"></span>
     <canvas width="192" height="192"></canvas>
-    <div class="desk-pet-tools"><button type="button" id="desk-pet-hide" aria-label="收起桌宠" title="收起桌宠">×</button></div>
   </div>
 </body>
+
 </html>

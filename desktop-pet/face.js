@@ -1,4 +1,4 @@
-// 离开检测：学习时用摄像头看看你还在不在，连续 5 秒看不到人脸，小企鹅就进入愤怒模式；回来后继续走路。
+// 离开检测：学习时用摄像头看看你还在不在，连续 5 秒看不到人脸，桌宠会提醒你，回来后继续原地陪伴。
 // 只在网站上学习时打开摄像头；画面只在本机处理，不保存、不上传。
 import * as vision from './node_modules/@mediapipe/tasks-vision/vision_bundle.mjs';
 import { createFaceWatcher } from './face-core.js';

@@ -45,6 +45,7 @@
   let mode = 'stopwatch', pomodoroMinutes = 25, subject = '';
   let status = 'idle', view = 'focus', recordsRevision = 0, recordsCache = '';
   let toastTimeout, deadlineTimeout;
+  let remindersReady = false, remindedHour = 0, remindAt = null;
   const todayDate = new Date();
   let calendarMonth = localDate(todayDate.getFullYear(), todayDate.getMonth(), 1);
   let calendarSelected = dayKey(Date.now()), calendarGridKey = '';
@@ -188,16 +189,20 @@
     subject = cleanSubject(data?.subject);
     if (firstStartedAt === null && (startedAt !== null || elapsed > 0)) firstStartedAt = startedAt ?? now;
     status = startedAt !== null ? 'running' : firstStartedAt !== null || elapsed > 0 ? 'paused' : 'idle';
+    remindedHour = status !== 'idle' && Number.isSafeInteger(data?.remindedHour) && data.remindedHour > 0 ? data.remindedHour : 0;
+    remindAt = remindedHour && remindedHour % 3 === 0 && Number.isFinite(data?.remindAt) && data.remindAt > 0 ? data.remindAt : null;
     hydrateSubjects(data);
     loadSubjectTotals(data, existingRecords);
     subject = selectedSubject(subject);
     refreshSubjectOptions();
     recordsRevision++;
   }
-  loadState(saved);
+  // 首次使用按首页预选项开始，有存档时尊重原来的模式和科目。
+  const preset = $('mode-pomodoro')?.getAttribute('aria-pressed') === 'true' ? 'pomodoro' : 'stopwatch';
+  loadState(saved ?? {mode: preset, subject: $('subject-select')?.value});
   function persist() {
     try {
-      localStorage.setItem(key, JSON.stringify({records, elapsed, startedAt, firstStartedAt, segments, mode, pomodoroMinutes, subject, customSubjects, dailyTotals, dailyTotalsVersion: 1, subjectCatalog, subjectDailyTotals, subjectDailyTotalsVersion: 1}));
+      localStorage.setItem(key, JSON.stringify({records, elapsed, startedAt, firstStartedAt, segments, remindedHour, remindAt, mode, pomodoroMinutes, subject, customSubjects, dailyTotals, dailyTotalsVersion: 1, subjectCatalog, subjectDailyTotals, subjectDailyTotalsVersion: 1}));
       storageAvailable = true;
     } catch { storageAvailable = false; }
     text('storage-note', storageAvailable ? '记录保存在此设备' : '本次记录暂存于当前页面');
@@ -394,14 +399,51 @@
     const node = $(id);
     if (!node || node.dataset.value === String(value)) return;
     node.dataset.value = String(value);
-    node.replaceChildren(document.createTextNode(String(value)), Object.assign(document.createElement('span'), {textContent: ` ${unit}`}));
+    const part = (amount, label) => [document.createTextNode(String(amount)), Object.assign(document.createElement('span'), {textContent: ` ${label}`})];
+    if (unit === '分钟' && value >= 60) {
+      node.replaceChildren(...part(Math.floor(value / 60), '小时 '), ...part(value % 60, unit));
+    } else node.replaceChildren(...part(value, unit));
+  }
+  const weekDate = new Intl.DateTimeFormat('zh-CN', {year: 'numeric', month: 'long', day: 'numeric', weekday: 'long'});
+  let weekDays = [];
+  function renderWeek(date, today, active) {
+    const chart = $('week-chart');
+    if (!chart) return;
+    if (weekDays[6]?.key !== today) {
+      // 按本地日历倒推，夏令时切换时一天未必是 24 小时。
+      weekDays = Array.from({length: 7}, (_, index) => {
+        const day = localDate(date.getFullYear(), date.getMonth(), date.getDate() + index - 6);
+        const key = dayKey(day.getTime());
+        const cell = document.createElement('span'), bar = document.createElement('span'), label = document.createElement('span');
+        cell.className = 'week-day'; cell.dataset.date = key; cell.setAttribute('role', 'img');
+        if (key === today) cell.setAttribute('aria-current', 'date');
+        bar.className = 'week-bar';
+        label.className = 'week-label'; label.textContent = key === today ? '今' : '日一二三四五六'[day.getDay()];
+        cell.append(bar, label);
+        return {key, cell, bar, name: weekDate.format(day)};
+      });
+      chart.replaceChildren(...weekDays.map(day => day.cell));
+    }
+    const values = weekDays.map(({key}) => (dailyTotals[key] || 0) + (active[key] || 0));
+    const peak = Math.max(...values);
+    if (chart.dataset.empty !== String(!peak)) chart.dataset.empty = String(!peak);
+    weekDays.forEach(({cell, bar, name}, index) => {
+      const value = values[index];
+      const height = `${peak ? Math.round(value / peak * 10000) / 100 : 0}%`;
+      if (bar.style.height !== height) bar.style.height = height;
+      const title = `${name}，学习 ${calendarDuration(value)}`;
+      if (cell.title === title) return;
+      cell.title = title; cell.setAttribute('aria-label', title);
+      cell.classList.toggle('has-study', value > 0);
+    });
   }
   function renderRecords(now = Date.now()) {
     const today = dayKey(now), date = new Date(now);
-    const completed = dailyTotals[today] || 0, activeToday = activeDailyTotals(now)[today] || 0;
-    stat('today-total', Math.floor((completed + activeToday) / 60000), '分钟');
+    const active = activeDailyTotals(now);
+    stat('today-total', Math.floor(((dailyTotals[today] || 0) + (active[today] || 0)) / 60000), '分钟');
+    renderWeek(date, today, active);
     stat('today-count', records.filter(record => dayKey(record.endedAt) === today).length, '次');
-    text('date', new Intl.DateTimeFormat('zh-CN', {month: 'long', day: 'numeric', weekday: 'long'}).format(date));
+    text('date', `${date.getMonth() + 1}月${date.getDate()}日 周${'日一二三四五六'[date.getDay()]}`);
     const cache = `${recordsRevision}:${today}`;
     if (cache === recordsCache || !$('sessions')) return;
     recordsCache = cache;
@@ -444,12 +486,51 @@
     finishSession(startedAt + Math.max(0, targetDuration() - elapsed), true);
     return true;
   }
+  // 按当前会话的有效学习时间触发，计时器暂停、电脑休眠后不连发过期提示。
+  function checkReminder(value) {
+    if (!remindersReady || status !== 'running') return;
+    const hour = Math.floor(value / 3600000);
+    const snoozed = remindAt !== null && value >= remindAt;
+    if (hour < 1 || (hour <= remindedHour && !snoozed)) return;
+    const session = firstStartedAt, rest = hour % 3 === 0;
+    let handled = false;
+    function respond(action) {
+      if (handled || status !== 'running' || firstStartedAt !== session || remindedHour !== hour) return;
+      handled = true;
+      if (rest && action === 'rest') pause();
+      if (rest && action === 'later') {
+        remindAt = currentElapsed() + 5 * 60000;
+        persist();
+      }
+    }
+    const event = new CustomEvent('study:reminder', {
+      cancelable: true, detail: {hour, rest, respond, id: String(session) + ':' + hour + ':' + (remindAt ?? 0)}
+    });
+    document.dispatchEvent(event);
+    // 页面不可见且没有原生桌宠时，留到用户回来再提醒。
+    if (event.defaultPrevented) return;
+    remindedHour = hour;
+    remindAt = null;
+    persist();
+  }
   function tick() {
     const now = Date.now();
     if (completeIfDue(now)) return;
     const value = currentElapsed(now);
+    checkReminder(value);
     const display = mode === 'pomodoro' ? formatClock(Math.max(0, targetDuration() - value), true) : formatClock(value);
-    text('timer', display);
+    const timer = $('timer');
+    if (timer && timer.textContent !== display) {
+      // 保留完整的时分秒供读屏和自动化使用。未到一小时只显示分秒。
+      const prefix = document.createElement('span');
+      prefix.textContent = display.slice(0, -5);
+      prefix.hidden = prefix.textContent === '00:';
+      timer.dataset.long = String(!prefix.hidden);
+      const colon = document.createElement('span');
+      colon.className = 'colon';
+      colon.textContent = ':';
+      timer.replaceChildren(prefix, document.createTextNode(display.slice(-5, -3)), colon, document.createTextNode(display.slice(-2)));
+    }
     $('timer')?.setAttribute('aria-live', 'off');
     $('timer')?.setAttribute('aria-label', `${mode === 'pomodoro' ? '本次专注剩余时间' : '本次学习时长'} ${display}`);
     document.title = status === 'running' ? `${display} · 萌宠监管学习中` : '萌宠监管 · 学习计时';
@@ -457,21 +538,27 @@
     renderCalendar(now);
     renderSubjectStats(now);
   }
-  function render() {
+  function renderCompanionText() {
+    const season = $('forest')?.dataset.season;
+    const pet = {spring: '小猪', summer: '小海豹', autumn: '小狐狸', winter: '小企鹅'}[season];
+    const label = status === 'running' ? '正在陪你学习' : status === 'paused' ? '正在休息' : '在等你';
+    text('animal-status', pet ? pet + label : '开始学习，唤醒你的森林伙伴');
+  }
+  document.addEventListener('season:change', renderCompanionText);
+  function render({fromStorage = false} = {}) {
     const running = status === 'running', paused = status === 'paused', locked = hasSession();
     if ($('forest')) $('forest').dataset.state = status;
     text('state-pill', running ? '专注中' : paused ? '已暂停' : '准备开始');
-    $('state-pill')?.classList.toggle('running', running);
-    text('speech', running ? '我醒啦，陪你一起学！' : paused ? '你休息，我也眯一会儿…' : '我先眯一会儿…');
-    text('animal-status', running ? '小伙伴正在陪你学习' : paused ? '小伙伴正在休息' : '开始学习，唤醒你的森林伙伴');
-    text('scene-icon', running ? '☀' : '☾');
-    text('timer-kicker', mode === 'pomodoro' ? '番茄钟' : '正向计时');
-    text('timer-message', paused ? '时间已暂停，继续时会接着累计。' : '每一分钟，都在慢慢积累');
+    const canAdjust = !locked && mode === 'pomodoro';
+    if ($('state-pill')) $('state-pill').hidden = canAdjust;
+    if ($('adjust-duration')) $('adjust-duration').hidden = !canAdjust;
+    renderCompanionText();
+    text('timer-kicker', mode === 'pomodoro' && locked ? '剩余时间' : '专注时长');
     text('toggle-label', running ? '暂停学习' : paused ? '继续学习' : '开始学习');
     $('toggle')?.setAttribute('aria-label', running ? '暂停学习' : paused ? '继续学习' : '开始学习');
     if ($('play-icon')) $('play-icon').innerHTML = running ? '<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>' : '<path d="m9 5 10 7-10 7Z"/>';
     if ($('finish')) {
-      $('finish').disabled = false;
+      $('finish').hidden = !locked;
       const label = locked ? '结束本次' : '重置';
       if ($('finish-label')) text('finish-label', label); else text('finish', label);
       $('finish').setAttribute('aria-label', label);
@@ -481,7 +568,6 @@
       if (!button) continue;
       button.disabled = locked; button.classList.toggle('active', mode === name);
       button.setAttribute('aria-pressed', String(mode === name));
-      button.setAttribute('aria-selected', String(mode === name));
     }
     if ($('subject-select')) { $('subject-select').disabled = locked; $('subject-select').value = subject; $('subject-select').title = locked ? '本次学习结束后可以更换或添加科目' : '选择科目，或在列表末尾添加自己的科目'; }
     if ($('pomodoro-minutes')) { $('pomodoro-minutes').disabled = locked; $('pomodoro-minutes').value = String(pomodoroMinutes); }
@@ -491,7 +577,7 @@
     const saveSubject = $('subject-form')?.querySelector('[type="submit"]');
     if (saveSubject) saveSubject.disabled = locked;
     renderNavigation(); renderSubjectManager(); scheduleDeadline();
-    document.dispatchEvent(new CustomEvent('study:state', {detail: {status}}));
+    document.dispatchEvent(new CustomEvent('study:state', {detail: {status, fromStorage}}));
     tick();
   }
   function start() {
@@ -520,6 +606,7 @@
       records = records.slice(0, 200); recordsRevision++;
     }
     elapsed = 0; startedAt = null; firstStartedAt = null; segments = []; status = 'idle';
+    remindedHour = 0; remindAt = null;
     persist(); render();
     const message = duration >= 1000 ? `${automatic ? '番茄钟完成！' : ''}已记下 ${formatDuration(duration)} 的专注。小伙伴去休息啦。` : '本次不足 1 秒，已结束计时。';
     toast(message); say(message); return snapshot();
@@ -570,13 +657,16 @@
   on('subjects-close', 'click', event => { event.preventDefault(); $('subjects-dialog')?.close(); });
   on('subjects-add-button', 'click', () => { if (hasSession()) return; $('subjects-dialog')?.close(); openSubjectDialog(); });
   for (const scope of ['all', 'today']) on(`subject-stats-${scope}`, 'click', () => { statsScope = scope; renderSubjectStats(); });
-  on('calendar-button', 'click', () => { if (!$('calendar-dialog')?.open) $('calendar-dialog')?.showModal(); showCalendarToday(); });
+  for (const id of ['calendar-button', 'week-calendar']) on(id, 'click', () => {
+    if (!$('calendar-dialog')?.open) $('calendar-dialog')?.showModal();
+    showCalendarToday();
+  });
   on('calendar-close', 'click', event => { event.preventDefault(); $('calendar-dialog')?.close(); });
   on('calendar-prev', 'click', () => moveCalendarMonth(-1));
   on('calendar-next', 'click', () => moveCalendarMonth(1));
   on('calendar-today', 'click', () => showCalendarToday());
   for (const name of ['focus', 'records']) on(`nav-${name}`, 'click', event => { event.preventDefault(); view = name; renderNavigation(); });
-  on('settings-button', 'click', () => {
+  for (const id of ['settings-button', 'adjust-duration']) on(id, 'click', () => {
     if ($('pomodoro-minutes')) { $('pomodoro-minutes').value = String(pomodoroMinutes); $('pomodoro-minutes').setCustomValidity(''); }
     if (!$('settings-dialog')?.open) $('settings-dialog')?.showModal();
   });
@@ -595,10 +685,13 @@
     try {
       const latest = JSON.parse(event.newValue);
       if (!Array.isArray(latest?.records) || !Number.isFinite(latest.elapsed) || latest.elapsed < 0) return;
-      loadState(latest); render();
+      loadState(latest); render({fromStorage: true});
     } catch {}
   });
-  persist(); render(); setInterval(tick, 500);
+  persist(); render();
+  // 首次检查放在后续一拍，确保陪伴场景和桌宠已完成事件注册。
+  remindersReady = true;
+  setInterval(tick, 500);
   const context = document.modelContext;
   if (context?.registerTool) {
     const lifecycle = new AbortController();

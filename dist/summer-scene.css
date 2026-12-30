@@ -1,7 +1,84 @@
-/* Only summer owns this native Blender beach and fluffy seal presentation. */
-.world-summer{position:absolute;inset:0;opacity:0;visibility:hidden;pointer-events:none;background:#b7d8e7 center/cover no-repeat}
-.world-summer canvas{position:absolute;inset:0;display:block;width:100%;height:100%;opacity:0;touch-action:pan-y}
-.world-summer[data-ready="true"] canvas{opacity:1;cursor:grab}
-.world-summer[data-ready="true"] canvas:active{cursor:grabbing}
-.forest[data-season="summer"] .world-summer{opacity:1;visibility:visible;pointer-events:auto;background-image:url('assets/summer-seal-poster.jpeg?v=seal-soft-wake')}
-.forest[data-season="summer"] .world-3d,.forest[data-season="summer"] .scene-images{opacity:0;visibility:hidden;pointer-events:none}
+/* The static posters use the same camera as the wave film and the animated pup. */
+.world-summer {
+  position: absolute;
+  inset: 0;
+  display: none;
+  background: #b7d8e7 center / cover no-repeat;
+}
+.forest[data-season="summer"] .world-summer {
+  display: block;
+  background-image: url("assets/summer-lagoon-poster.webp?v=tide-2");
+}
+.forest[data-season="summer"][data-state="running"] .world-summer {
+  background-image: url("assets/summer-lagoon-day.webp?v=tide-2");
+}
+.world-summer video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  visibility: hidden;
+}
+.world-summer[data-ready="true"] video { visibility: visible; }
+.world-summer canvas {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  visibility: hidden;
+  touch-action: pan-y;
+}
+.world-summer[data-ready="true"] canvas { visibility: visible; cursor: grab; }
+.world-summer[data-ready="true"] canvas:active { cursor: grabbing; }
+.forest[data-season="summer"] .world-3d,
+.forest[data-season="summer"] .scene-images,
+.forest[data-season="summer"] #view-hint {
+  display: none;
+}
+.forest[data-season="summer"] .scene-shade {
+  background: linear-gradient(180deg, transparent 82%, #1945430d);
+}
+.forest[data-season="summer"] .speech {
+  top: 7%;
+  left: 5%;
+  padding: 9px 16px;
+  font-size: 15px;
+}
+.forest[data-season="summer"] .scene-caption {
+  gap: 8px;
+  right: auto;
+  padding: 9px 15px;
+  color: #fffef3;
+  background: #1d453ac9;
+  backdrop-filter: blur(5px);
+  font-size: 14px;
+}
+.forest[data-season="summer"] .scene-caption .icon { width: 21px; height: 21px; }
+.forest[data-season="summer"] .sleep-letters { left: 21%; top: 39%; }
+@media (max-width: 1080px) {
+  .forest[data-season="summer"] .speech { left: 12px; top: 15px; padding: 7px 10px; font-size: 12px; }
+  .forest[data-season="summer"] .scene-caption {
+    left: 11px;
+    bottom: 11px;
+    padding: 6px 10px;
+    font-size: 11px;
+    gap: 5px;
+  }
+  .forest[data-season="summer"] .scene-caption .icon { width: 15px; height: 15px; }
+  .forest[data-season="summer"] .scene-tools { right: 97px; top: 14px; gap: 5px; }
+  .forest[data-season="summer"] .scene-tool { width: 34px; height: 34px; }
+  .forest[data-season="summer"] .season-switch { right: 13px; top: 14px; font-size: 13px; padding: 6px 9px; }
+}
+@media (max-width: 440px), (min-width: 741px) and (max-width: 840px) {
+  .forest[data-season="summer"] .speech { left: 10px; top: 12px; padding: 6px 8px; font-size: 11px; }
+  .forest[data-season="summer"] .scene-tools { right: 88px; top: 12px; gap: 4px; }
+  .forest[data-season="summer"] .scene-tool { width: 30px; height: 30px; }
+  .forest[data-season="summer"] .season-switch { right: 10px; top: 12px; padding: 4px 7px; }
+  .forest[data-season="summer"] .sleep-letters { left: 12%; top: 36%; transform: scale(.71); }
+}
+@media (max-width: 359px) {
+  .forest[data-season="summer"] .speech { left: 8px; padding: 5px; max-width: calc(100% - 166px); }
+  .forest[data-season="summer"] .scene-caption .icon { display: none; }
+}

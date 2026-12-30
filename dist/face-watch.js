@@ -1,19 +1,19 @@
 /**
- * 网页版离开检测：打开陪伴框右上角的 📷 后，学习时用摄像头看看你还在不在。
- * 连续 5 秒看不到人脸，生气的小企鹅（Blender 动作 Penguin_Angry）就会跳出来，标签页标题也会提醒「快回来学习」；
+ * 网页版离开检测：打开陪伴框右下角的 📷 后，学习时用摄像头看看你还在不在。
+ * 连续 5 秒看不到人脸，当前季节的桌宠就会跳出来，标签页标题也会提醒「快回来学习」；
  * 回来 1 秒后它消气离开。画面只在本机浏览器里处理，不保存、不上传；没在学习时摄像头关闭。
  * 识别模型（约 12 MB）只在第一次打开 📷 时下载。
  */
 import { createFaceWatcher } from './face-core.js';
 
 const ENABLED_KEY = 'senli-face-watch';
-const FPS = 24, ANGRY = { src: 'assets/pet-angry.webp', frames: 48, columns: 8, loopStart: 11 };
+const FPS = 24, ANGRY = { frames: 48, loopStart: 11 };
 const forest = document.getElementById('forest');
 const button = document.getElementById('face-watch');
 const overlay = document.getElementById('angry-pet');
 const canvas = overlay.querySelector('canvas');
 const bubble = overlay.querySelector('.angry-pet-bubble');
-const ctx = canvas.getContext('2d');
+const player = window.SenliPet.create(canvas);
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const announce = text => { const node = document.getElementById('announcement'); if (node) node.textContent = text; };
 const toast = text => {
@@ -26,15 +26,12 @@ const toast = text => {
 let enabled = false, running = forest.dataset.state === 'running', away = false, watcher = null;
 try { enabled = localStorage.getItem(ENABLED_KEY) === 'on'; } catch { /* 无痕模式等情况下默认关闭 */ }
 
-// 生气小企鹅的序列帧动画：先播生气起来的过程，再循环生气的样子；回来时倒着播，消气后隐藏。
-const sheet = new Image();
+// 只在确实需要提醒时加载桌宠动画。换季时不重启摄像头。
 let frame = 0, target = 'idle', raf = 0, last = 0, acc = 0;
-function draw() {
-  if (!sheet.complete || !sheet.naturalWidth) return;
-  const size = sheet.naturalWidth / ANGRY.columns;
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(sheet, (frame % ANGRY.columns) * size, Math.floor(frame / ANGRY.columns) * size, size, size, 0, 0, canvas.width, canvas.height);
-}
+function draw() { player.draw('angry', frame); }
+document.addEventListener('season:change', () => {
+  if (!overlay.hidden) player.setSeason(forest.dataset.season);
+});
 function tick(now) {
   raf = requestAnimationFrame(tick);
   acc += Math.min((now - (last || now)) / 1000, .1); last = now;
@@ -47,7 +44,12 @@ function tick(now) {
 }
 function animate(next) {
   target = next;
-  if (next === 'angry') { overlay.hidden = false; if (reduced) frame = ANGRY.loopStart; }
+  if (next === 'angry') {
+    player.setSeason(forest.dataset.season);
+    overlay.hidden = false;
+    if (reduced) frame = ANGRY.loopStart;
+    else draw();
+  }
   if (reduced) { if (next !== 'angry') { frame = 0; overlay.hidden = true; } draw(); return; }
   if (!raf) { last = 0; raf = requestAnimationFrame(tick); }
 }
@@ -69,7 +71,7 @@ function onPresence(present) {
   document.dispatchEvent(new CustomEvent('face:presence', { detail: { present } }));
   if (away) {
     bubble.textContent = pick(['哼！说好一起学习的呢？', '你跑哪儿去啦！', '快回来学习！']);
-    animate('angry'); remindInTitle(true); announce('检测不到你，小企鹅生气了：快回来学习！');
+    animate('angry'); remindInTitle(true); announce('检测不到你，' + window.SenliPet.names[forest.dataset.season] + '提醒你回来学习。');
   } else {
     bubble.textContent = pick(['欢迎回来！这次原谅你～', '你回来啦，继续加油！']);
     animate('idle'); remindInTitle(false); announce('欢迎回来，继续学习吧。');
@@ -94,7 +96,6 @@ async function ensureWatcher() {
 
 async function sync() {
   if (enabled && running) {
-    if (!sheet.src) sheet.src = ANGRY.src;
     try { await (await ensureWatcher()).start(); }
     catch (error) { console.warn('Face watch unavailable', error); setEnabled(false); toast('离开检测加载失败，请检查网络后再试'); }
     if (!(enabled && running)) watcher?.stop();
@@ -107,7 +108,7 @@ async function sync() {
 function setEnabled(value) {
   enabled = value;
   button.setAttribute('aria-pressed', String(value));
-  button.title = value ? '离开检测已开启：学习时看不到你，小企鹅会生气（点击关闭）' : '离开检测：学习时用摄像头看看你还在不在（点击开启）';
+  button.title = value ? '离开检测已开启：学习时看不到你，桌宠会提醒你（点击关闭）' : '离开检测：学习时用摄像头看看你还在不在（点击开启）';
   try { localStorage.setItem(ENABLED_KEY, value ? 'on' : 'off'); } catch { /* 只在本次页面生效 */ }
 }
 

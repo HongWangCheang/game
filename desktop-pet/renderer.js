@@ -1,28 +1,60 @@
-// 小企鹅的动画和行为：网站上学习时在屏幕底部走路陪你，其余时间坐着休息；菜单里也可以让它自由散步。
-const FPS = 24, SIT_DOWN_END = 11, WALK_SPEED = 42;
-const SHEETS = {
-  walk: { src: 'assets/pet-walk.webp', frames: 28, columns: 7 },
-  sit: { src: 'assets/pet-sit.webp', frames: 60, columns: 10 },
-  // 愤怒模式（Blender 动作 Penguin_Angry）：前 ANGRY_LOOP_START 帧是生气起来的过程，之后循环生气的样子。
-  angry: { src: 'assets/pet-angry.webp', frames: 48, columns: 8 },
-};
-const ANGRY_LOOP_START = 11;
+// 学习、休息与提醒的时间线由四季桌宠共用，换季只切换绘制素材。
+const FPS = 24, SIT_DOWN_END = 11;
+const ANGRY_LOOP_START = 11, ANGRY_END = 47;
 const canvas = document.getElementById('pet');
 const bubble = document.getElementById('bubble');
 const ctx = canvas.getContext('2d', { willReadFrequently: true });
-const LINES = {
-  hello: ['嗨，我来陪你啦！'],
-  click: ['加油！', '你好专注呀～', '我陪着你呢', '再坚持一下！', '要喝口水吗？', '嘿嘿'],
-  rest: ['休息一下～', '坐一会儿', '呼——'],
-};
+const player = window.SenliPet.create(canvas);
+let mode = 'idle', clip = 'sit', frame = SIT_DOWN_END, queue = [];
+let dragging = null, bubbleTimer = 0;
+const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+const reminderUI = window.SenliReminder?.create(document.body, { small: true, onAction: replyReminder });
+let reminder = null, closeTimer = 0;
 
-let mode = 'sit', clip = 'sit', frame = SIT_DOWN_END, queue = [], direction = -1;
-let phaseEnds = 0, walking = false, dragging = null, bubbleTimer = 0;
-const pick = list => list[Math.floor(Math.random() * list.length)];
-const seconds = (min, max) => performance.now() + (min + Math.random() * (max - min)) * 1000;
+function closeReminder() {
+  if (!reminder) return;
+  clearTimeout(closeTimer);
+  // 提醒时已坐下的桌宠仅在继续学习时起身，点休息后保持坐姿。
+  if (reminder.kind === 'rest' && mode === 'studying' && !reduced?.matches && performance.now() - reminder.start >= 1000) {
+    wakeUp();
+  }
+  reminder = null;
+  reminderUI.close();
+  // 按钮消失后即便鼠标没有移动，也不挡住下面的窗口。
+  if (!dragging && !ignoring) { ignoring = true; window.pet.ignoreMouse(true); }
+}
+
+function replyReminder(action) {
+  if (!reminder || reminder.answered) return;
+  window.pet.replyReminder(reminder.id, action);
+  if (action === 'dismiss') return closeReminder();
+  reminder.answered = true;
+  reminderUI.respond(action);
+  if (action === 'tap') {
+    reminder.kind = 'tap';
+    reminder.start = performance.now();
+  }
+  closeTimer = setTimeout(closeReminder, 2000);
+}
+
+window.pet.onReminder?.(detail => {
+  if (detail.cancel) {
+    if (reminder?.id === detail.id) closeReminder();
+    return;
+  }
+  if (!reminderUI || mode === 'angry' || detail.season !== canvas.dataset.season) {
+    window.pet.replyReminder(detail.id, 'dismiss');
+    return;
+  }
+  closeReminder();
+  clearTimeout(bubbleTimer);
+  bubble.classList.remove('show');
+  reminder = { id: detail.id, kind: detail.rest ? 'rest' : 'cheer', start: performance.now() };
+  reminderUI.show(detail);
+});
 
 function play(steps) { queue = steps; [clip, frame] = steps[0]; }
-function standAndWalk() { play([['sit', SIT_DOWN_END, 0, false], ['walk', 0, 27, true]]); }
+function wakeUp() { play([['sit', SIT_DOWN_END, 0, false], ['walk', 0, 27, true]]); }
 function sitAndRest() { play([['sit', 0, SIT_DOWN_END, false], ['sit', SIT_DOWN_END, 59, true]]); }
 
 function say(text) {
@@ -32,59 +64,44 @@ function say(text) {
   bubbleTimer = setTimeout(() => bubble.classList.remove('show'), 2600);
 }
 
+// walk 是原地播放的陪伴动画，切换动作和换季都不改变窗口坐标。
 function setMode(next) {
   mode = next;
-  if (next === 'sit') { walking = false; if (clip === 'walk') sitAndRest(); else play([['sit', SIT_DOWN_END, 59, true]]); say(pick(LINES.rest)); }
-  else if (next === 'study') { walking = false; if (clip !== 'walk') standAndWalk(); say('陪你学习！'); }
-  else if (next === 'studying') { walking = true; if (clip === 'angry') play([['walk', 0, 27, true]]); else if (clip !== 'walk') standAndWalk(); }
-  else { phaseEnds = 0; }
+  if (next === 'idle') {
+    play(canvas.dataset.season === 'winter' ? [['sit', SIT_DOWN_END, 59, true]] : [['walk', 0, 27, true]]);
+  } else if (next === 'sit') {
+    if (clip === 'walk' && reminder?.kind !== 'rest') sitAndRest();
+    else play([['sit', SIT_DOWN_END, 59, true]]);
+  } else if (next === 'study' || next === 'studying') {
+    if (clip === 'angry') play([['walk', 0, 27, true]]);
+    else if (clip !== 'walk') wakeUp();
+  }
 }
 
-// 只有在网站上学习时才走路陪你；暂停、结束学习或没在学习时都坐着休息。
-// 学习时摄像头看不到你：小企鹅停下来生气（愤怒模式）；你回来后消气，继续走路陪你学习。
+// 只有网站进入学习状态，才处理离开检测的提醒。
+// 学习时摄像头看不到你：桌宠停下来提醒（愤怒模式）；你回来后消气，继续原地陪伴。
 let away = false;
 window.addEventListener('face:presence', event => {
   const wasAway = away;
   away = !event.detail.present;
   if (mode !== 'studying' && mode !== 'angry') return;
-  const last = SHEETS.angry.frames - 1;
   if (away) {
-    mode = 'angry'; walking = false;
-    play([['angry', 0, last, false], ['angry', ANGRY_LOOP_START, last, true]]);
-    say(pick(['哼！说好一起学习的呢？', '你跑哪儿去啦！', '快回来学习！']));
+    if (reminder) { replyReminder('dismiss'); closeReminder(); }
+    mode = 'angry';
+    play([['angry', 0, ANGRY_END, false], ['angry', ANGRY_LOOP_START, ANGRY_END, true]]);
+    say('快回来学习！');
   } else if (wasAway) {
-    // 先把生气的动作倒着播回去（消气），再接着走路。
-    mode = 'studying'; walking = true;
+    // 先把生气的动作倒着播回去（消气），再恢复陪伴动画。
+    mode = 'studying';
     play([['angry', Math.min(frame, ANGRY_LOOP_START), 0, false], ['walk', 0, 27, true]]);
-    say(pick(['欢迎回来！这次原谅你～', '你回来啦，继续加油！']));
   }
 });
 window.addEventListener('face:error', () => say('摄像头没打开～右键我选「测试摄像头」看看'));
 
 function onStudy(status) {
-  if (status === 'running') { setMode('studying'); say(pick(['开始学习啦，我陪你！', '一起加油！'])); }
-  else if (status === 'paused') setMode('sit');
-  else { setMode('sit'); say('学完啦，辛苦了！'); }
-}
-
-// 散步模式：走 4–10 秒，坐下歇 6–15 秒，轮流进行。
-function think(now) {
-  if (mode !== 'wander' || dragging || now < phaseEnds) return;  // 学习中（studying）一直走，不会自己坐下
-  if (walking) {
-    walking = false; sitAndRest(); phaseEnds = seconds(6, 15);
-    if (Math.random() < .3) say(pick(LINES.rest));
-  } else {
-    walking = true; standAndWalk(); phaseEnds = seconds(4, 10);
-    if (Math.random() < .5) direction = -direction;
-  }
-}
-
-function draw() {
-  const sheet = SHEETS[clip];
-  if (!sheet.image) return;
-  const size = sheet.image.width / sheet.columns;
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(sheet.image, (frame % sheet.columns) * size, Math.floor(frame / sheet.columns) * size, size, size, 0, 0, canvas.width, canvas.height);
+  // 点「休息一下」会让网页暂停，同步到这里时保留简短的回应。
+  if (status === 'idle' || (status === 'paused' && !reminder?.answered)) closeReminder();
+  setMode(status === 'running' ? 'studying' : 'sit');
 }
 
 function step() {
@@ -97,31 +114,32 @@ function step() {
 }
 
 let last = 0, acc = 0;
-async function tick(now) {
+function tick(now) {
   requestAnimationFrame(tick);
-  const dt = Math.min((now - (last || now)) / 1000, .1); last = now;
-  think(now);
-  // 站起来的动作播完、真正在走的时候才移动窗口。
-  if (walking && clip === 'walk' && !dragging) {
-    const edge = await window.pet.walk(direction * WALK_SPEED * dt);
-    if (edge) direction = -edge;
-  }
-  canvas.classList.toggle('facing-left', direction < 0 && clip === 'walk');
-  acc += dt;
+  acc += Math.min((now - (last || now)) / 1000, .1);
+  last = now;
   if (acc < 1 / FPS) return;
   acc = 0;
+  if (reminder && player.drawCue && !reduced?.matches) {
+    const seconds = Math.max(0, (now - reminder.start) / 1000);
+    if (seconds < 2.4 || reminder.kind === 'rest') {
+      player.drawCue(reminder.kind, seconds);
+      return;
+    }
+  }
   step();
-  draw();
+  player.draw(clip, frame);
 }
 
-// 只有鼠标在小企鹅身上（不透明像素）时才接收点击，其余区域点击穿透到下面的软件。
+// 只有鼠标在桌宠身上（不透明像素）或对话按钮上时才接收点击。
 let ignoring = true;
 window.addEventListener('mousemove', event => {
   if (dragging) return;
   const rect = canvas.getBoundingClientRect();
   const x = (event.clientX - rect.left) * canvas.width / rect.width, y = (event.clientY - rect.top) * canvas.height / rect.height;
   const inside = x >= 0 && y >= 0 && x < canvas.width && y < canvas.height;
-  const solid = inside && ctx.getImageData(canvas.classList.contains('facing-left') ? canvas.width - 1 - x : x, y, 1, 1).data[3] > 24;
+  const onButton = reminder && document.elementFromPoint(event.clientX, event.clientY)?.closest('.reminder-actions button');
+  const solid = !!onButton || (inside && ctx.getImageData(x, y, 1, 1).data[3] > 24);
   if (solid === ignoring) { ignoring = !solid; window.pet.ignoreMouse(ignoring); }
 });
 
@@ -142,22 +160,20 @@ canvas.addEventListener('pointerup', () => {
   canvas.style.cursor = '';
   if (!dragging.moved) {
     canvas.classList.remove('hop'); void canvas.offsetWidth; canvas.classList.add('hop');
-    say(pick(LINES.click));
   }
   dragging = null;
 });
 canvas.addEventListener('contextmenu', event => { event.preventDefault(); window.pet.menu(); });
+play([['sit', SIT_DOWN_END, 59, true]]);
+window.pet.onSeason(season => {
+  if (season !== canvas.dataset.season) closeReminder();
+  document.title = '森里桌宠 · ' + window.SenliPet.names[season];
+  // 手动召唤时保持清醒，直至用户暂停、结束或选择休息。换季不改计时状态。
+  player.setSeason(season);
+  if (mode === 'idle') setMode('idle');
+  player.draw(clip, frame);
+});
 window.pet.onMode(setMode);
 window.pet.onStudy(onStudy);
 
-Promise.all(Object.values(SHEETS).map(sheet => new Promise((resolve, reject) => {
-  const image = new Image();
-  image.onload = () => { sheet.image = image; resolve(); };
-  image.onerror = () => reject(new Error(`missing ${sheet.src}`));
-  image.src = sheet.src;
-}))).then(() => {
-  play([['sit', SIT_DOWN_END, 59, true]]);
-  draw();
-  say(pick(LINES.hello));
-  requestAnimationFrame(tick);
-});
+requestAnimationFrame(tick);

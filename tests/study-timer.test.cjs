@@ -29,7 +29,7 @@ function boot(saved, at = initialTime) {
     close() { this.open = false; this.emit('close'); }
     focus() { document.activeElement = this; }
   }
-  const ids = ['storage-note','announcement','toast','today-total','today-count','date','sessions','timer','forest','state-pill','speech','animal-status','scene-icon','timer-kicker','timer-message','toggle-label','toggle','play-icon','finish','finish-label','mode-stopwatch','mode-pomodoro','subject-select','pomodoro-minutes','settings-form','settings-button','settings-dialog','settings-close','nav-focus','nav-records','focus-view','records-view','calendar-button','calendar-dialog','calendar-close','calendar-prev','calendar-next','calendar-today','calendar-month','calendar-grid','calendar-selected-date','calendar-day-total','calendar-day-note','calendar-month-total','subject-dialog','subject-close','subject-cancel','subject-form','subject-name','subject-error','subject-stats','subject-stats-list','subject-stats-total','subject-stats-count','subject-stats-all','subject-stats-today','manage-subjects-button','records-manage-subjects','subjects-dialog','subjects-close','subjects-active-list','subjects-archived-list','subjects-archived-section','subjects-add-button','subjects-message'];
+  const ids = ['storage-note','announcement','toast','today-total','today-count','week-chart','date','sessions','timer','forest','state-pill','speech','animal-status','scene-icon','timer-kicker','timer-message','toggle-label','toggle','play-icon','finish','finish-label','mode-stopwatch','mode-pomodoro','subject-select','pomodoro-minutes','settings-form','settings-button','settings-dialog','settings-close','nav-focus','nav-records','focus-view','records-view','calendar-button','calendar-dialog','calendar-close','calendar-prev','calendar-next','calendar-today','calendar-month','calendar-grid','calendar-selected-date','calendar-day-total','calendar-day-note','calendar-month-total','subject-dialog','subject-close','subject-cancel','subject-form','subject-name','subject-error','subject-stats','subject-stats-list','subject-stats-total','subject-stats-count','subject-stats-all','subject-stats-today','manage-subjects-button','records-manage-subjects','subjects-dialog','subjects-close','subjects-active-list','subjects-archived-list','subjects-archived-section','subjects-add-button','subjects-message'];
   const nodes = Object.fromEntries(ids.map(id => [id, new Element()])), submit = new Element();
   nodes['subject-select'].options = [{value: 'self-study', textContent: '自习'}, {value: 'math', textContent: '数学'}, {value: '其他', textContent: '其他学习'}];
   nodes['subject-select'].value = 'self-study';
@@ -173,6 +173,62 @@ const localKey = ms => {const date = new Date(ms); return `${date.getFullYear()}
 const recordAt = (start, end, extra = {}) => ({duration: end - start, firstStartedAt: start, endedAt: end, segments: [{start, end}], ...extra});
 const calendarDay = (app, day) => app.nodes['calendar-grid'].children.find(button => button.dataset.date === day);
 function addSubject(app, name) {app.nodes['subject-select'].value = '__add_subject__'; app.nodes['subject-select'].emit('change'); app.nodes['subject-name'].value = name; app.nodes['subject-form'].emit('submit');}
+
+test('today switches to hours at 60 minutes and keeps total minutes in the data attribute', () => {
+  const app = boot({dailyTotals: {'2026-10-16': 59 * 60000}, mode: 'stopwatch'});
+  const total = app.nodes['today-total'];
+  assert.equal(total.textContent, '59 分钟');
+  app.click('toggle'); app.advance(60000);
+  assert.equal(total.textContent, '1 小时 0 分钟');
+  app.advance(40 * 60000);
+  assert.equal(total.textContent, '1 小时 40 分钟');
+  assert.equal(total.dataset.value, '100');
+  app.click('finish');
+  assert.equal(total.textContent, '1 小时 40 分钟');
+});
+
+test('weekly chart uses the local rolling week and the daily ledger, with no synthetic empty bars', () => {
+  const app = boot(), chart = app.nodes['week-chart'];
+  assert.equal(chart.children.length, 7);
+  assert.equal(chart.textContent, '六日一二三四今');
+  assert.equal(chart.dataset.empty, 'true');
+  assert.ok(chart.children.every(day => day.children[0].style.height === '0%'));
+  const last = chart.children[6];
+  assert.equal(last.getAttribute('aria-current'), 'date');
+  assert.equal(last.dataset.date, '2026-10-16');
+  app.storage({records: [], elapsed: 0, dailyTotalsVersion: 1, dailyTotals: {
+    '2026-10-09': 9900000, '2026-10-10': 3600000, '2026-10-16': 900000
+  }});
+  assert.equal(chart.dataset.empty, 'false');
+  assert.equal(chart.children[0].children[0].style.height, '100%');
+  assert.equal(last.children[0].style.height, '25%');
+  assert.equal(last.getAttribute('aria-label'), last.title);
+  assert.match(last.title, /2026年10月16日.*15 分钟 0 秒/);
+  assert.equal(chart.replacements, 1);
+});
+
+test('weekly chart keeps paused time out and splits active time across midnight and daylight saving', () => {
+  const start = new Date(2026, 9, 4, 23, 59, 30).getTime();
+  const app = boot({mode: 'stopwatch'}, start), chart = app.nodes['week-chart'];
+  app.click('toggle'); app.advance(90000);
+  assert.equal(chart.textContent, '二三四五六日今');
+  assert.equal(chart.children[0].dataset.date, '2026-09-29');
+  const yesterday = chart.children[5], today = chart.children[6];
+  assert.equal(yesterday.dataset.date, '2026-10-04');
+  assert.equal(today.dataset.date, '2026-10-05');
+  assert.match(yesterday.title, /30 秒/);
+  assert.match(today.title, /1 分钟 0 秒/);
+  assert.equal(yesterday.children[0].style.height, '50%');
+  assert.equal(today.children[0].style.height, '100%');
+  app.click('toggle'); app.advance(90000);
+  assert.match(today.title, /1 分钟 0 秒/);
+  app.click('toggle'); app.advance(60000); app.click('finish');
+  assert.match(today.title, /2 分钟 0 秒/);
+  assert.equal(yesterday.children[0].style.height, '25%');
+  assert.equal(chart.replacements, 2);
+  delete app.nodes['week-chart'];
+  assert.doesNotThrow(() => app.tick());
+});
 
 test('daily ledger migrates segment and legacy records once and ignores malformed dates', () => {
   const start = new Date(2026, 9, 15, 23, 59, 30).getTime(), end = start + 60000;
@@ -481,6 +537,80 @@ test('deleted recovered 40-character subjects stay hidden on reload and restore 
   const name = 'A'.repeat(40), app = boot({records: [], elapsed: 0, subject: name}); openManager(app); manageButton(app, `subject:${name.toLowerCase()}`).emit('click');
   const restored = boot(app.saved()); assert.equal(restored.nodes['subject-select'].options.some(option => option.value === name), false); openManager(restored);
   manageButton(restored, `subject:${name.toLowerCase()}`, true).emit('click'); assert.ok(restored.nodes['subject-select'].options.some(option => option.value === name));
+});
+
+const HOUR = 3600000;
+const reminders = app => app.events.filter(e => e.type === 'study:reminder').map(e => e.detail);
+
+test('reminders count active study hours, never time on pause, and fire once per hour', () => {
+  const app = boot();
+  app.click('toggle'); app.advance(HOUR - 1); app.click('toggle');
+  app.advance(HOUR * 2); assert.equal(reminders(app).length, 0);
+  app.click('toggle'); app.advance(1); app.tick();
+  const first = reminders(app)[0];
+  assert.equal(first.hour, 1); assert.equal(first.rest, false);
+  first.respond('tap');
+  app.advance(HOUR); app.tick();
+  assert.deepEqual(reminders(app).map(e => e.hour), [1, 2]);
+  assert.equal(app.saved().records.length, 0);
+  assert.equal(app.tool('read_study_timer').elapsedSeconds, 7200);
+});
+
+test('three-hour break can be snoozed across pause and reload, then paused without ending', () => {
+  const app = boot();
+  app.click('toggle'); app.advance(3 * HOUR);
+  const third = reminders(app)[0];
+  assert.equal(third.hour, 3); assert.equal(third.rest, true);
+  third.respond('later');
+  app.advance(60000); app.click('toggle'); app.advance(HOUR);
+  const resumed = boot(app.saved(), app.now);
+  resumed.click('toggle'); resumed.advance(239999);
+  assert.equal(reminders(resumed).length, 0);
+  resumed.advance(1); resumed.tick();
+  assert.equal(reminders(resumed).length, 1);
+  const again = reminders(resumed)[0];
+  assert.equal(again.rest, true); assert.notEqual(again.id, third.id);
+  again.respond('rest'); resumed.advance(HOUR);
+  assert.equal(resumed.tool('read_study_timer').status, 'paused');
+  assert.equal(resumed.saved().elapsed, 3 * HOUR + 300000);
+  assert.equal(resumed.saved().records.length, 0);
+  resumed.click('toggle'); resumed.advance(55 * 60000);
+  assert.equal(reminders(resumed)[1].hour, 4);
+  assert.equal(reminders(resumed)[1].rest, false);
+});
+
+test('no repeat after refresh or change of season, stale callbacks cannot pause a new session', () => {
+  const first = boot(); first.click('toggle'); first.advance(3 * HOUR);
+  const after = boot(first.saved(), first.now); after.tick();
+  after.document.dispatchEvent({type:'season:change', detail:{season:'winter'}}); after.tick();
+  assert.equal(reminders(after).length, 0);
+  first.click('finish'); first.click('toggle'); first.advance(3 * HOUR);
+  reminders(first)[0].respond('rest');
+  assert.equal(first.tool('read_study_timer').status, 'running');
+  assert.equal(reminders(first).length, 2);
+  assert.equal(first.saved().records[0].duration, 3 * HOUR);
+});
+
+test('defer until a surface is available and coalesce elapsed milestones', () => {
+  const app = boot();
+  let invisible = true;
+  app.document.addEventListener('study:reminder', event => { if (invisible) event.defaultPrevented = true; });
+  app.click('toggle'); app.advance(HOUR);
+  assert.equal(app.saved().remindedHour, 0);
+  invisible = false; app.advance(5 * HOUR); app.tick();
+  assert.equal(app.saved().remindedHour, 6);
+  assert.equal(reminders(app).at(-1).hour, 6);
+  assert.equal(reminders(app).at(-1).rest, true);
+  assert.equal(reminders(app).length, 2);
+});
+
+test('a long pomodoro reminds mid-session and at its deadline completes only once', () => {
+  const app = boot();
+  app.click('mode-pomodoro'); app.submitMinutes(120); app.click('toggle');
+  app.advance(HOUR); app.advance(HOUR); app.tick();
+  assert.deepEqual(reminders(app).map(e => e.hour), [1]);
+  assert.equal(app.saved().records[0].duration, 2 * HOUR);
+  assert.equal(app.saved().remindedHour, 0);
 });
 
 console.log(`${passed} meaningful timer, calendar, catalog and subject-stat scenarios passed.`);

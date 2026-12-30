@@ -74,6 +74,7 @@ Three.js 使用 MIT 许可证，见 `dist/vendor/THREE-LICENSE.txt`。角色图�
 
 ```sh
 node tests/study-timer.test.cjs
+node tests/desk-pet.test.cjs
 ```
 
 ## 按科目统计与科目管理
@@ -94,15 +95,13 @@ node tests/study-timer.test.cjs
 - 袋熊当前动作（散步中 / 吃叶子 / 休息中）仍保留给读屏器。
 - 果冻海场景已移除；Blender 源文件 `sea.blend` 保留在仓库中。
 
-## 桌宠小企鹅
+## 四季桌宠
 
-网页里不显示桌宠。点「开始学习」的那一下，小企鹅会弹进一个总在所有软件最前面的小窗口（`dist/desk-pet.js`，Document Picture-in-Picture，Chrome / Edge 116+）；切到别的网页或软件（例如 Pages）时它一直在旁边陪着你。
+点击陪伴框右下角的爪印，可随时显示或收起桌宠。春天是小猪，夏天是小海豹，秋天是小狐狸，冬天是小企鹅。切换季节时，桌宠会直接更换，保留学习或休息状态。
 
-- 学习时走路，暂停时坐下休息，重置或结束本次学习后小窗口自动关闭。
-- 小窗口可以拖到屏幕任意位置；点小企鹅会蹦一下并说句鼓励的话；悬停出现「×」可收起。
-- 陪伴框右上角的 🐧 按钮可随时打开或收起桌宠（不支持的浏览器不显示）。
-- 如果电脑上开着 Mac 桌宠 App（`desktop-pet/`），学习状态会同步给 App 里的小企鹅，网页不再弹出小窗口。
-- 画面是 `baby_penguin.blend` 的 `Penguin_Walk` / `Penguin_Sit` 透明背景渲染序列帧：`dist/assets/pet-walk.webp`（28 帧，7 列）、`dist/assets/pet-sit.webp`（60 帧，10 列），每帧 192×192。
+- Mac 上先打开森里桌宠应用。爪印会直接控制透明桌宠，桌面上只显示动物本身。按住动物可以拖动，右键菜单可以收起或退出。
+- 未连接客户端时，桌宠直接显示在当前网页里，只有动物本身可见。按住动物可以拖动，再点爪印即可收起。切换到其他应用时，只有 Mac 客户端能让桌宠保持置顶。
+- 网页和 Mac 客户端共用 `dist/pet-frames.js`。春秋动画取自首页小猪和狐狸的模型，海豹使用海湾场景的睁眼动作，透明帧图集在 `dist/assets/pets/`。冬季沿用 `dist/assets/pet-walk.webp`、`pet-sit.webp` 和 `pet-angry.webp`。
 
 ## 桌面宠物 App
 
@@ -118,7 +117,7 @@ node tests/study-timer.test.cjs
 
 ## 离开检测（网页版）
 
-陪伴框右上角的 📷 按钮打开「离开检测」（`dist/face-watch.js`，与桌宠 App 共用 `face-core.js`）：学习时连续 5 秒看不到人脸，生气的小企鹅（`assets/pet-angry.webp`，Blender 动作 `Penguin_Angry`）会跳出来说「快回来学习！」，标签页标题闪烁「😠 快回来学习！」；回来 1 秒后它消气离开。桌宠小窗里的小企鹅也会一起生气。
+点击陪伴框右下角的相机按钮可开启离开检测（`dist/face-watch.js`）。学习时连续 5 秒看不到人脸，当前季节的桌宠会在主页提醒你，标签页标题也会闪烁。检测到你回来 1 秒后，桌宠恢复正常。
 
 - 只在学习中使用摄像头；暂停、结束或关闭 📷 后摄像头关闭。画面只在浏览器里处理，不保存、不上传。
 - 识别用 MediaPipe BlazeFace（`dist/vendor/mediapipe/`，约 12 MB，Apache-2.0），只在第一次打开 📷 时下载。

@@ -1,220 +1,174 @@
-/**
- * Spring uses two pre-rendered Blender camera layers, not a live 3D mesh.
- * The native particle fur, lighting and contact shadows survive this presentation.
- * Both 1440×960 layers share the same camera and centre-cover projection.
- * Camera composition: character centre x=.50, head near y=.15, feet near y=.93.
- * The garden plate includes the pig's contact shadow; the pig plate is RGBA.
- */
+import * as THREE from './vendor/three.module.js';
+import { createRigCue } from './rig-cue.js';
+import { bindSceneLight } from './scene-light.js';
+
 const forest = document.getElementById('forest');
 const mount = document.getElementById('world-spring');
-const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-const SOURCE = Object.freeze({ width: 1440, height: 960, footX: .50, footY: .916, pigWidth: .47 });
-const isSpring = () => forest?.dataset.season === 'spring';
-const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const visible = () => forest.dataset.season === 'spring' && !document.hidden && mount.clientWidth && mount.clientHeight;
+const paused = () => forest.dataset.state === 'paused';
+const asset = name => new URL('./assets/' + name, import.meta.url).href;
+const {clamp, damp} = THREE.MathUtils;
 
-let canvas, context, garden, pig, loading;
-let width = 0, height = 0, pixelRatio = 1;
-let frameId = 0, previous = 0, lastPaint = 0, elapsed = 0;
-let running = forest?.dataset.state === 'running';
-let dragging = false, pointerStartX = 0, pointerStartY = 0;
-let dragStartX = 0, dragStartY = 0, dragX = 0, dragY = 0, targetX = 0, targetY = 0;
+let draw, loading, lost = false;
+let raf = 0, last = 0, drag = null;
+const cue = createRigCue('spring', () =>
+  visible() && !lost && !reduced.matches && forest.dataset.state === 'running'
+);
 
-function projection() {
-  const scale = Math.max(width / SOURCE.width, height / SOURCE.height);
-  const projectedWidth = SOURCE.width * scale;
-  const projectedHeight = SOURCE.height * scale;
-  return {
-    width: projectedWidth,
-    height: projectedHeight,
-    x: (width - projectedWidth) / 2,
-    y: (height - projectedHeight) / 2
+async function createScene() {
+  const {GLTFLoader} = await import('./vendor/GLTFLoader.js');
+  const [pig, creek] = await Promise.all([
+    new GLTFLoader().loadAsync(asset('spring-sunlit.glb')),
+    new THREE.TextureLoader().loadAsync(asset('spring-creek.webp'))
+  ]);
+  const head = pig.scene.getObjectByName('Doze');
+  const clip = pig.animations[0];
+  if (!head || !clip) throw new Error('Missing SpringPig rig or animation');
+
+  // Use the Blender camera for both the skinned mesh and the creek with its contact shadows.
+  const scene = new THREE.Scene();
+  const camera = new THREE.OrthographicCamera(-3.84, 3.84, 2.56, -2.56, .1, 25);
+  camera.position.set(0, 1.94, 10);
+  creek.colorSpace = THREE.SRGBColorSpace;
+  const stage = new THREE.Mesh(new THREE.PlaneGeometry(7.68, 5.12), new THREE.MeshBasicMaterial({map: creek}));
+  stage.position.set(0, 1.94, -3.8);
+  const sun = new THREE.DirectionalLight(0xffe6bc, .25);
+  sun.position.set(-3, 4, -2.1);
+  const sky = new THREE.HemisphereLight(0xfffdfa, 0xffe9d8, .81);
+  scene.add(stage, pig.scene, sky, sun);
+
+  // The head and ears settle back into their bind pose. Breathing and petals never skip a beat.
+  const mixer = new THREE.AnimationMixer(pig.scene);
+  const awake = mixer.clipAction(clip).play();
+  const restClip = clip.clone();
+  restClip.name = 'Rest';
+  restClip.tracks = restClip.tracks.filter(track => {
+    if (track.name.endsWith('.morphTargetInfluences')) {
+      track.values.fill(1);
+      return true;
+    }
+    return /^(Breath\.|Breeze_)/.test(track.name);
+  });
+  const rest = mixer.clipAction(restClip).play();
+  let nap = Number(paused());
+  const renderer = new THREE.WebGLRenderer({antialias: true, powerPreference: 'low-power'});
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  const canvas = renderer.domElement;
+  canvas.setAttribute('aria-hidden', 'true');
+  canvas.addEventListener('webglcontextlost', event => {
+    event.preventDefault();
+    lost = true;
+    delete mount.dataset.ready;
+    stop();
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    lost = false;
+    sync();
+  });
+  canvas.addEventListener('pointerdown', e => {
+    if (!e.isPrimary || e.button !== 0 || paused()) return;
+    drag = {id: e.pointerId, x: e.clientX, y: e.clientY, yaw: 0, pitch: 0};
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (e.pointerId !== drag?.id) return;
+    drag.yaw = clamp((e.clientX - drag.x) / mount.clientWidth, -.115, .115);
+    drag.pitch = clamp((e.clientY - drag.y) / mount.clientHeight, -.055, .055);
+    if (reduced.matches) sync();
+  });
+  canvas.addEventListener('lostpointercapture', e => {
+    if (drag?.id !== e.pointerId) return;
+    drag = null;
+    if (reduced.matches) sync();
+  });
+  mount.replaceChildren(canvas);
+
+  const renderPose = cue.wrapRender(pig.scene, head, () => renderer.render(scene, camera));
+  bindSceneLight({
+    mount, stage, renderer, sky, rim: sun, nightUrl: asset('spring-creek-night.webp'),
+    redraw: () => { if (visible() && !lost) renderPose(); }
+  });
+
+  let width, height, density;
+  return dt => {
+    const w = mount.clientWidth, h = mount.clientHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (width !== w || height !== h || density !== dpr) {
+      width = w;
+      height = h;
+      density = dpr;
+      const aspect = w / h, half = Math.min(2.56, 3.84 / aspect);
+      camera.left = -half * aspect;
+      camera.right = half * aspect;
+      camera.top = half;
+      camera.bottom = -half;
+      camera.updateProjectionMatrix();
+      renderer.setDrawingBufferSize(w, h, dpr);
+    }
+    const still = reduced.matches;
+    const target = Number(paused());
+    nap = still || !dt ? target : damp(nap, target, 11, dt);
+    awake.setEffectiveWeight(1 - nap);
+    rest.setEffectiveWeight(nap);
+    if (still) mixer.setTime(0);
+    else mixer.update(dt * (paused() ? .44 : forest.dataset.state === 'running' ? 1 : .8));
+    // Doze is a free parent bone above HeadTilt. The feet stay locked to the path.
+    const yaw = drag?.yaw ?? 0, pitch = (drag?.pitch ?? 0) + nap * .05;
+    head.rotation.y = still || !dt ? yaw : damp(head.rotation.y, yaw, 13, dt);
+    head.rotation.x = still || !dt ? pitch : damp(head.rotation.x, pitch, 13, dt);
+    renderPose();
+    mount.dataset.ready = 'true';
+    mount.dataset.motionTime = mixer.time.toFixed(2);
+    mount.dataset.activity = paused() ? 'rest' : forest.dataset.state;
   };
-}
-
-function draw() {
-  if (!context || !garden || !pig || !width || !height || !isSpring() || document.hidden) return;
-  const rect = projection();
-  const maximumDrag = rect.width * .006;
-  const x = clamp(dragX, -maximumDrag, maximumDrag);
-  const y = clamp(dragY, -maximumDrag * .5, maximumDrag * .5);
-  const motion = reducedMotion.matches ? 0 : 1;
-  const breath = Math.sin(elapsed * (running ? 1.8 : 1.25)) * (running ? .003 : .0025) * motion;
-  const sway = running ? Math.sin(elapsed * 1.35) * .0035 * motion : 0;
-
-  // Normal landscape frames preserve the exact native cover mapping. At the
-  // narrow two-column breakpoint, trim at most 10% of the foreground scale,
-  // anchored at its feet, so neither arm is cropped and the shadow stays close.
-  const fit = clamp(width * .92 / (rect.width * SOURCE.pigWidth), .9, 1);
-  const footX = rect.x + rect.width * SOURCE.footX;
-  const footY = rect.y + rect.height * SOURCE.footY;
-  context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-  context.clearRect(0, 0, width, height);
-  // Keep the plate covering every edge while the foreground gets a few pixels
-  // of parallax. A cover-fitted axis has no spare pixels on which to slide.
-  const gardenX = clamp(rect.x + x * .22, width - rect.width, 0);
-  const gardenY = clamp(rect.y + y * .22, height - rect.height, 0);
-  context.drawImage(garden, gardenX, gardenY, rect.width, rect.height);
-  context.save();
-  context.translate(footX + x, footY + y * .65);
-  context.rotate(sway);
-  context.scale(fit * (1 + breath * .30), fit * (1 + breath));
-  context.drawImage(pig, rect.x - footX, rect.y - footY, rect.width, rect.height);
-  context.restore();
-  mount.dataset.motionTime = elapsed.toFixed(2);
 }
 
 function stop() {
-  cancelAnimationFrame(frameId);
-  frameId = 0;
-  previous = 0;
-  lastPaint = 0;
-  dragging = false;
-  targetX = targetY = 0;
+  cue.clear();
+  cancelAnimationFrame(raf);
+  raf = last = 0;
+  drag = null;
 }
-
 function frame(now) {
-  frameId = 0;
-  if (!isSpring() || document.hidden || !width || !height || !garden || !pig) return;
-  const dt = previous ? Math.min((now - previous) / 1000, .05) : 0;
-  previous = now;
-  elapsed += dt;
-  const easing = 1 - Math.exp(-dt * 6);
-  dragX += (targetX - dragX) * easing;
-  dragY += (targetY - dragY) * easing;
-  if (!lastPaint || now - lastPaint >= 1000 / 30) {
-    draw();
-    lastPaint = now;
+  raf = 0;
+  if (!visible() || lost) return stop();
+  if (!last || now - last >= 1000 / 30 - 1) {
+    draw(last ? Math.min((now - last) / 1000, .1) : 0);
+    last = now;
   }
-  if (!reducedMotion.matches) frameId = requestAnimationFrame(frame);
+  if (!reduced.matches) raf = requestAnimationFrame(frame);
 }
-
-function resume() {
-  if (!garden || !pig || !isSpring() || document.hidden || !width || !height) return;
-  if (reducedMotion.matches) { draw(); return; }
-  if (!frameId) {
-    previous = 0;
-    frameId = requestAnimationFrame(frame);
+function sync() {
+  if (reduced.matches || forest.dataset.state !== 'running') cue.clear();
+  if (!visible() || lost) return stop();
+  if (!draw) {
+    loading ??= createScene().then(render => {
+      draw = render;
+      sync();
+    }).catch(error => {
+      console.warn('Spring is using the Blender stills.', error);
+      // Keep using the stills until the next visit or a network reconnection.
+      const retry = () => {
+        document.removeEventListener('season:change', retry);
+        window.removeEventListener('online', retry);
+        loading = null;
+        sync();
+      };
+      document.addEventListener('season:change', retry);
+      window.addEventListener('online', retry);
+    });
+    return;
   }
+  if (paused()) drag = null;
+  if (reduced.matches) {
+    cancelAnimationFrame(raf);
+    raf = last = 0;
+    draw(0);
+  } else if (!raf) frame(performance.now());
 }
-
-function resize() {
-  if (!canvas) return;
-  const nextWidth = mount.clientWidth;
-  const nextHeight = mount.clientHeight;
-  const nextRatio = Math.min(window.devicePixelRatio || 1, 2);
-  if (width !== nextWidth || height !== nextHeight || pixelRatio !== nextRatio) {
-    width = nextWidth;
-    height = nextHeight;
-    pixelRatio = nextRatio;
-    // The canvas is absolutely positioned with CSS width/height:100%, so these
-    // backing-store dimensions cannot resize its parent or loop ResizeObserver.
-    canvas.width = Math.max(1, Math.round(width * pixelRatio));
-    canvas.height = Math.max(1, Math.round(height * pixelRatio));
-    dragX = dragY = targetX = targetY = 0;
-    context.imageSmoothingEnabled = true;
-    context.imageSmoothingQuality = 'high';
-  }
-  draw();
-  resume();
-}
-
-function loadImage(path) {
-  return new Promise((resolve, reject) => {
-    const image = new Image();
-    image.decoding = 'async';
-    image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error(`Could not load spring camera layer: ${path}`));
-    image.src = new URL(path, import.meta.url).href;
-  });
-}
-
-function createCanvas() {
-  if (canvas) return;
-  canvas = document.createElement('canvas');
-  canvas.setAttribute('aria-hidden', 'true');
-  context = canvas.getContext('2d', { alpha: false });
-  if (!context) throw new Error('Canvas 2D is unavailable');
-  mount.appendChild(canvas);
-  new ResizeObserver(resize).observe(mount);
-  window.addEventListener('resize', resize);
-
-  canvas.addEventListener('pointerdown', event => {
-    if (!garden || !pig || !isSpring()) return;
-    dragging = true;
-    pointerStartX = event.clientX;
-    pointerStartY = event.clientY;
-    dragStartX = targetX;
-    dragStartY = targetY;
-    canvas.setPointerCapture(event.pointerId);
-  });
-  canvas.addEventListener('pointermove', event => {
-    if (!dragging) return;
-    const maximumDrag = projection().width * .006;
-    targetX = clamp(dragStartX + (event.clientX - pointerStartX) * .06, -maximumDrag, maximumDrag);
-    targetY = clamp(dragStartY + (event.clientY - pointerStartY) * .04, -maximumDrag * .5, maximumDrag * .5);
-    if (reducedMotion.matches) {
-      // Direct, user-controlled movement has no automatic easing or animation.
-      dragX = targetX;
-      dragY = targetY;
-      draw();
-    } else resume();
-  });
-  const release = () => {
-    dragging = false;
-    targetX = targetY = 0;
-    if (reducedMotion.matches) { dragX = dragY = 0; draw(); }
-  };
-  canvas.addEventListener('pointerup', release);
-  canvas.addEventListener('pointercancel', release);
-  canvas.addEventListener('lostpointercapture', release);
-  resize();
-}
-
-function syncSeason() {
-  if (!isSpring()) { stop(); return; }
-  if (garden && pig) { resize(); resume(); return; }
-  if (loading) return;
-  mount.dataset.ready = 'false';
-  mount.dataset.activity = running ? 'learning' : 'resting';
-  mount.dataset.presentation = 'blender-camera-layers';
-  loading = Promise.all([
-    loadImage('./assets/spring-garden-framed.jpeg?v=framed-eye-20261109'),
-    loadImage('./assets/spring-pig-framed.png?v=framed-eye-20261109')
-  ]).then(([background, character]) => {
-    if ([background, character].some(image => image.naturalWidth !== SOURCE.width || image.naturalHeight !== SOURCE.height)) {
-      throw new Error('Spring camera layers must share the full 1440×960 render frame');
-    }
-    garden = background;
-    pig = character;
-    createCanvas();
-    resize();
-    mount.dataset.ready = 'true';
-    // A completed request may belong to a season the user has already left.
-    // resume() checks the current season and visibility before scheduling work.
-    resume();
-  }).catch(error => {
-    stop();
-    garden = pig = null;
-    mount.dataset.ready = 'false';
-    console.warn('Spring layers unavailable; showing the native Blender poster.', error);
-    // A later visit can retry; the camera-matched poster stays visible meanwhile.
-    loading = null;
-  });
-}
-
-if (forest && mount) {
-  document.addEventListener('season:change', syncSeason);
-  document.addEventListener('visibilitychange', () => document.hidden ? stop() : syncSeason());
-  document.addEventListener('study:state', event => {
-    running = event.detail.status === 'running';
-    mount.dataset.activity = running ? 'learning' : 'resting';
-    if (isSpring()) { draw(); resume(); }
-  });
-  reducedMotion.addEventListener('change', () => {
-    stop();
-    dragX = dragY = 0;
-    draw();
-    resume();
-  });
-  syncSeason();
-}
+new ResizeObserver(sync).observe(mount);
+document.addEventListener('season:change', sync);
+document.addEventListener('study:state', sync);
+document.addEventListener('visibilitychange', sync);
+reduced.addEventListener('change', sync);
+sync();

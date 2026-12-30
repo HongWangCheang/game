@@ -1,2 +1,8 @@
 node_modules/
 release/
+
+# 来自网站的共享播放器和四季动画。
+/pet-frames.js
+/reminder-ui.js
+/reminder.css
+/assets/pets/

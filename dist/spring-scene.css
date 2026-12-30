@@ -1,7 +1,88 @@
-/* Only the spring mount uses these native Blender camera layers. */
-.world-spring{position:absolute;inset:0;opacity:0;visibility:hidden;pointer-events:none;background:#a2d1ec center/cover no-repeat}
-.world-spring canvas{position:absolute;inset:0;display:block;width:100%;height:100%;opacity:0;touch-action:pan-y}
-.world-spring[data-ready="true"] canvas{opacity:1;cursor:grab}
-.world-spring[data-ready="true"] canvas:active{cursor:grabbing}
-.forest[data-season="spring"] .world-spring{opacity:1;visibility:visible;pointer-events:auto;background-image:url('assets/spring-framed-poster.jpeg?v=framed-eye-20261109')}
-.forest[data-season="spring"] .world-3d,.forest[data-season="spring"] .scene-images{opacity:0;visibility:hidden;pointer-events:none}
+.world-spring {
+  position: absolute;
+  inset: 0;
+  display: none;
+  background: #bce2ef center / cover no-repeat;
+}
+.forest[data-season="spring"] .world-spring {
+  display: block;
+  background-image: url("assets/spring-sunlit.webp");
+}
+.forest[data-season="spring"][data-state="paused"] .world-spring {
+  background-image: url("assets/spring-rest.webp");
+}
+.world-spring canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  visibility: hidden;
+  touch-action: pan-y;
+}
+.world-spring[data-ready="true"] canvas { visibility: visible; }
+.forest:not([data-state="paused"]) .world-spring canvas { cursor: grab; }
+.forest:not([data-state="paused"]) .world-spring canvas:active { cursor: grabbing; }
+
+.forest[data-season="spring"] .world-3d,
+.forest[data-season="spring"] .scene-images,
+.forest[data-season="spring"] #view-hint,
+.forest[data-season="spring"]:not([data-state="paused"]) .sleep-letters {
+  display: none;
+}
+.forest[data-season="spring"] .scene-shade {
+  background: linear-gradient(180deg, transparent 82%, #7743230f);
+}
+.forest[data-season="spring"] .speech {
+  left: 4.5%;
+  top: 8%;
+  padding: 10px 17px;
+  font-size: 16px;
+}
+.forest[data-season="spring"] .scene-caption {
+  right: auto;
+  gap: 9px;
+  padding: 10px 16px;
+  background: #23462dca;
+  color: #fffef3;
+  backdrop-filter: blur(5px);
+  font-size: 15px;
+}
+.forest[data-season="spring"] .scene-caption .icon { width: 22px; height: 22px; }
+.forest[data-season="spring"] .sleep-letters { left: 76%; top: 37%; }
+@media (max-width: 1150px) {
+  .forest[data-season="spring"] .speech {
+    left: 14px;
+    top: 14px;
+    padding: 6px 11px;
+    font-size: 12px;
+  }
+  .forest[data-season="spring"] .scene-caption {
+    left: 12px;
+    bottom: 12px;
+    padding: 6px 10px;
+    font-size: 12px;
+    gap: 4px;
+  }
+  .forest[data-season="spring"] .scene-caption .icon { width: 15px; height: 15px; }
+}
+@media (min-width: 741px) and (max-width: 1380px) {
+  .forest[data-season="spring"] .season-switch { right: 14px; top: 14px; padding: 6px 10px; font-size: 13px; }
+  .forest[data-season="spring"] .scene-tools { right: 99px; top: 14px; gap: 6px; }
+  .forest[data-season="spring"] .scene-tool { width: 34px; height: 34px; }
+}
+@media (max-width: 925px) {
+  .forest[data-season="spring"] .scene-caption .icon { display: none; }
+  .forest[data-season="spring"] .scene-caption { left: 10px; bottom: 10px; font-size: 11px; }
+  .forest[data-season="spring"] .sleep-letters { left: 79%; top: 41%; transform: scale(.75); }
+  .forest[data-season="spring"] .speech { left: 10px; top: 11px; font-size: 11px; padding: 5px 8px; }
+  .forest[data-season="spring"] .season-switch { right: 11px; top: 11px; padding: 5px 8px; font-size: 13px; }
+}
+@media (max-width: 740px) {
+  .forest[data-season="spring"] .scene-tools { top: auto; right: 12px; bottom: 11px; gap: 6px; }
+  .forest[data-season="spring"] .scene-tool { width: 33px; height: 33px; }
+}
+@media (max-width: 360px) {
+  .forest[data-season="spring"] .scene-tools { right: 9px; bottom: 9px; gap: 4px; }
+  .forest[data-season="spring"] .scene-tool { width: 30px; height: 30px; }
+  .forest[data-season="spring"] .speech { left: 8px; top: 9px; padding: 4px 6px; }
+  .forest[data-season="spring"] .scene-caption { left: 8px; bottom: 8px; padding: 4px 7px; }
+}

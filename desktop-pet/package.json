@@ -2,11 +2,13 @@
   "name": "senli-desktop-pet",
   "productName": "Senli Penguin",
   "version": "1.0.0",
-  "description": "森里学习计时的桌面宠物：透明背景的小企鹅，总在最前面，在屏幕底部散步、坐下休息。",
+  "description": "森里学习计时的桌面宠物：跟随四季切换小猪、小海豹、小狐狸和小企鹅。",
   "main": "main.js",
   "private": true,
   "scripts": {
+    "prestart": "node sync-pets.cjs",
     "start": "electron .",
+    "predist:mac": "node sync-pets.cjs",
     "dist:mac": "electron-builder --mac zip --arm64 --x64"
   },
   "devDependencies": {
@@ -21,6 +23,9 @@
       "preload.js",
       "index.html",
       "renderer.js",
+      "pet-frames.js",
+      "reminder-ui.js",
+      "reminder.css",
       "assets/**",
       "face.js",
       "face-core.js",
@@ -32,7 +37,7 @@
       "icon": "assets/icon.png",
       "extendInfo": {
         "LSUIElement": true,
-        "CFBundleDisplayName": "森里小企鹅",
+        "CFBundleDisplayName": "森里桌宠",
         "NSCameraUsageDescription": "学习时用摄像头看看你还在不在电脑前；画面只在本机处理，不会保存或上传。"
       },
       "artifactName": "SenliPenguin-${version}-${arch}-mac.${ext}"

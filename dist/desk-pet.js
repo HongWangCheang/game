@@ -1,78 +1,68 @@
-/**
- * 桌宠小企鹅：网页里不显示；点「开始学习」后弹出一个总在最前面的小窗口，
- * 切到别的网页或软件（例如 Pages）时它也一直在旁边陪着你。
- * 学习时走路，暂停时坐下休息，重置或结束本次学习后自动收起。小窗口可以拖到屏幕任意位置。
- * 如果电脑上开着 Mac 桌宠 App（desktop-pet/），学习状态会同步给 App，网页不再弹小窗口。
- * 画面来自 Blender 模型 baby_penguin.blend 的 Penguin_Walk / Penguin_Sit 透明背景序列帧。
- */
+// 优先使用 Mac 透明桌宠。未连接时直接在当前网页绘制，不创建浏览器窗口。
 (() => {
-  const FPS = 24, SIT_DOWN_END = 11;
-  const SHEETS = {
-    walk: { src: 'assets/pet-walk.webp', frames: 28, columns: 7 },
-    sit: { src: 'assets/pet-sit.webp', frames: 60, columns: 10 },
-    angry: { src: 'assets/pet-angry.webp', frames: 48, columns: 8 },
-  };
+  const FPS = 24, SIT_DOWN_END = 11, ANGRY_LOOP_START = 11;
   const forest = document.getElementById('forest');
   const pet = document.getElementById('desk-pet');
   const canvas = pet.querySelector('canvas');
   const bubble = pet.querySelector('.desk-pet-bubble');
-  const hideButton = document.getElementById('desk-pet-hide');
-  const ctx = canvas.getContext('2d');
+  const summon = document.getElementById('desk-pet-summon');
+  const { names, create } = window.SenliPet;
+  const player = create(canvas);
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  let status = forest.dataset.state || 'idle', loading = null;
-  let clip = 'sit', frame = 0, elapsed = 0, last = 0, raf = 0, pipWindow = null, bubbleTimer = 0;
-  // 播放队列：[动作, 起始帧, 结束帧, 是否循环]
-  let queue = [['sit', SIT_DOWN_END, 59, true]];
+  let season = forest.dataset.season, status = forest.dataset.state || 'idle';
+  // null 表示没有可控制显隐的客户端，false 表示原生窗口已收起。
+  let nativeVisible = null, switching = false;
+  let away = false, bubbleTimer = 0, drag = null;
+  let clip, frame, queue, elapsed = 0, last = 0, raf = 0, gesture = null;
+  let nativeReminders = false;
+  function notifySurface() { document.dispatchEvent(new CustomEvent('companion:surface', { detail: {} })); }
 
-  const loadSheets = () => loading ||= Promise.all(Object.values(SHEETS).map(sheet => new Promise((resolve, reject) => {
-    const image = new Image();
-    image.onload = () => { sheet.image = image; sheet.size = image.width / sheet.columns; resolve(); };
-    image.onerror = reject;
-    image.src = sheet.src;
-  })));
-
-  function play(steps) { queue = steps; [clip, frame] = steps[0]; elapsed = 0; }
-
-  function draw() {
-    const sheet = SHEETS[clip];
-    if (!sheet.image) return;
-    const { size, columns } = sheet;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(sheet.image, (frame % columns) * size, Math.floor(frame / columns) * size, size, size, 0, 0, canvas.width, canvas.height);
+  // 每个动作依次记录名称、起止帧和是否循环。
+  function play(steps) {
+    queue = steps;
+    [clip, frame] = queue[0];
+    elapsed = 0;
+    player.draw(clip, frame);
   }
 
   function tick(now) {
     raf = requestAnimationFrame(tick);
-    elapsed += Math.min((now - (last || now)) / 1000, .1); last = now;
+    elapsed += Math.min((now - (last || now)) / 1000, .1);
+    last = now;
     if (elapsed < 1 / FPS) return;
-    elapsed = 0;
-    if (!reduced) {
-      const [name, start, end, loop] = queue[0], step = end >= start ? 1 : -1;
-      clip = name;
-      if (frame === end) {
-        if (loop) frame = start;
-        else if (queue.length > 1) { queue.shift(); [clip, frame] = queue[0]; }
-      } else frame += step;
+    elapsed %= 1 / FPS;
+    if (gesture) {
+      const seconds = (now - gesture.at) / 1000;
+      if (gesture.kind === 'rest' || seconds < 2.4) {
+        player.drawCue(gesture.kind, seconds);
+        return;
+      }
+      gesture = null;
     }
-    draw();
-  }
-
-  const supported = 'documentPictureInPicture' in window;
-
-  function animate(on) {
-    if (on && !raf) { last = 0; raf = requestAnimationFrame(tick); }
-    if (!on && raf) { cancelAnimationFrame(raf); raf = 0; }
+    const [, start, end, loop] = queue[0];
+    if (frame !== end) frame += Math.sign(end - start);
+    else if (loop) frame = start;
+    else if (queue.length > 1) { queue.shift(); [clip, frame] = queue[0]; }
+    player.draw(clip, frame);
   }
 
   function applyPose(previous) {
-    if (status === 'running') play(previous === 'paused' && !reduced
-      ? [['sit', SIT_DOWN_END, 0, false], ['walk', 0, 27, true]]
-      : [['walk', 0, 27, true]]);
-    else play(previous === 'running' && !reduced
-      ? [['sit', 0, SIT_DOWN_END, false], ['sit', SIT_DOWN_END, 59, true]]
-      : [['sit', SIT_DOWN_END, 59, true]]);
-    draw();
+    if (gesture?.kind === 'rest' && status === 'paused' && performance.now() - gesture.at >= 1000) previous = 'paused';
+    gesture = null;
+    if (away && status === 'running') {
+      play(reduced ? [['angry', ANGRY_LOOP_START, 47, true]]
+        : [['angry', 0, 47, false], ['angry', ANGRY_LOOP_START, 47, true]]);
+    } else if (status === 'running' || (status === 'idle' && season !== 'winter')) {
+      const wake = [];
+      if (!reduced && previous === 'paused') wake.push(['sit', SIT_DOWN_END, 0, false]);
+      if (!reduced && previous === 'away') wake.push(['angry', Math.min(frame, ANGRY_LOOP_START), 0, false]);
+      play([...wake, ['walk', 0, 27, true]]);
+    } else {
+      play(previous === 'running' && !reduced
+        ? [['sit', 0, SIT_DOWN_END, false], ['sit', SIT_DOWN_END, 59, true]]
+        : [['sit', SIT_DOWN_END, 59, true]]);
+    }
   }
 
   function say(text) {
@@ -82,86 +72,186 @@
     bubbleTimer = setTimeout(() => bubble.classList.remove('show'), 2600);
   }
 
-  // 置顶小窗：Document Picture-in-Picture 窗口总在所有软件最前面，切到别的网页或 Pages 等应用时小企鹅也一直在。
-  // 浏览器只允许在点击时打开，所以在点「开始学习」或召唤按钮的那一下打开。
-  async function openPip() {
-    if (!supported || pipWindow) return;
-    try {
-      const opening = window.documentPictureInPicture.requestWindow({ width: 200, height: 220 });
-      await loadSheets();
-      pipWindow = await opening;
-    } catch (error) { console.warn('Desk pet window unavailable', error); return; }
-    const doc = pipWindow.document;
-    const link = doc.createElement('link');
-    link.rel = 'stylesheet'; link.href = new URL('styles.css', location.href).href;
-    doc.head.append(link);
-    doc.title = '萌宠监管 · 小企鹅';
-    doc.body.className = 'desk-pet-pip-body';
-    doc.body.append(pet);
-    pet.hidden = false;
-    summon?.setAttribute('aria-pressed', 'true');
-    applyPose('idle');
-    animate(true);
-    say(status === 'running' ? '我来陪你学习啦！' : '我在这儿陪你～');
-    pipWindow.addEventListener('pagehide', () => {
-      pet.hidden = true;
-      document.body.append(pet);
-      pipWindow = null;
-      animate(false);
-      summon?.setAttribute('aria-pressed', 'false');
-    });
-  }
-
-  canvas.addEventListener('click', () => {
-    pet.classList.remove('hop'); void pet.offsetWidth; pet.classList.add('hop');
-    say(status === 'running' ? ['加油！', '你好专注呀～', '我陪着你呢', '再坚持一下！'][Math.floor(Math.random() * 4)] : '休息一下也很好～');
-  });
-  hideButton.addEventListener('click', () => pipWindow?.close());
-
-  // 陪伴框里的召唤按钮：随时打开 / 收起桌宠小窗。
-  const summon = document.getElementById('desk-pet-summon');
-  if (supported && summon) {
+  function updateButton() {
+    const shown = nativeVisible ?? !pet.hidden;
+    const label = (shown ? '收起' : '召唤') + names[season] + '桌宠';
     summon.hidden = false;
-    summon.addEventListener('click', () => pipWindow ? pipWindow.close() : openPip());
+    summon.title = label;
+    summon.setAttribute('aria-label', label);
+    summon.setAttribute('aria-pressed', String(shown));
   }
-  // 和 Mac 桌宠 App（desktop-pet/）同步：App 在本机 127.0.0.1:47321 接收学习状态。
-  // 检测到 App 在运行时，由 App 里的小企鹅陪伴，网页就不再弹出小窗口，避免出现两只。
+
+  function updatePet() {
+    updateButton();
+    pet.setAttribute('aria-label', '桌宠' + names[season]);
+    if (pet.hidden) return;
+    player.setSeason(season);
+    applyPose();
+    if (away) say('快回来学习！');
+    else bubble.classList.remove('show');
+  }
+
+  function setInlineVisible(visible) {
+    if (visible === !pet.hidden) return;
+    pet.hidden = !visible;
+    if (visible) {
+      updatePet();
+      if (!reduced) raf = requestAnimationFrame(tick);
+    } else {
+      if (raf) cancelAnimationFrame(raf);
+      raf = last = 0;
+      drag = null;
+      clearTimeout(bubbleTimer);
+      pet.classList.remove('hop');
+      bubble.classList.remove('show');
+      gesture = null;
+      updateButton();
+    }
+    notifySurface();
+  }
+
+  // 只有手动拖动才会改变坐标。换季、暂停、收起再召唤都复用原位置。
+  canvas.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || drag) return;
+    const { left, top } = pet.getBoundingClientRect();
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, left, top, moved: false };
+    canvas.setPointerCapture(event.pointerId);
+  });
+  canvas.addEventListener('pointermove', event => {
+    if (drag?.id !== event.pointerId) return;
+    const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+    drag.moved = true;
+    pet.style.setProperty('--pet-x', drag.left + dx + 'px');
+    pet.style.setProperty('--pet-y', drag.top + dy + 'px');
+    if (pet.querySelector('.study-reminder:not([hidden])')) {
+      document.dispatchEvent(new CustomEvent('companion:drag', { detail: {} }));
+    }
+  });
+  canvas.addEventListener('pointerup', event => {
+    if (drag?.id !== event.pointerId) return;
+    if (!drag.moved) {
+      pet.classList.remove('hop'); void pet.offsetWidth; pet.classList.add('hop');
+    }
+    drag = null;
+  });
+  canvas.addEventListener('lostpointercapture', () => { drag = null; });
+
+  // 旧版 Mac 客户端仅同步计时，收到 visible 字段才接管爪印。
   const BRIDGE = 'http://127.0.0.1:47321';
-  let desktopPet = false, heartbeat = 0;
-  const checkDesktopPet = () => fetch(`${BRIDGE}/hello`, { cache: 'no-store' })
-    .then(response => response.ok ? response.json() : null)
-    .then(data => { desktopPet = data?.app === 'senli-desktop-pet'; })
-    .catch(() => { desktopPet = false; });
-  const tellDesktopPet = () => fetch(`${BRIDGE}/study`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }), keepalive: true,
-  }).then(response => { desktopPet = response.ok; }).catch(() => { desktopPet = false; });
+  let desktopPet = false, heartbeat = 0, probe = 0;
+  // 旧版客户端不支持提醒，保留网页气泡。新客户端等用户回应后返回动作。
+  window.SenliDesk = {
+    get nativeReminders() { return nativeReminders; },
+    async requestReminder(payload) {
+      const res = await fetch(BRIDGE + '/reminder', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload), keepalive: Boolean(payload.cancel),
+        signal: AbortSignal.timeout(payload.cancel ? 3000 : 34000),
+      });
+      if (!res.ok) throw new Error('桌宠未显示提醒');
+      return payload.cancel ? null : (await res.json()).action;
+    }
+  };
+  document.addEventListener('desk:cue', event => {
+    const { kind } = event.detail;
+    if (kind === 'clear') {
+      if (gesture?.kind === 'rest' && status === 'running' && !away) applyPose('paused');
+      gesture = null;
+    } else if (!pet.hidden && !away && status === 'running') {
+      clearTimeout(bubbleTimer);
+      bubble.classList.remove('show');
+      if (!reduced) gesture = { kind, at: performance.now() };
+    }
+  });
+
+  function connect(data) {
+    const previous = nativeReminders;
+    desktopPet = data?.app === 'senli-desktop-pet';
+    nativeVisible = desktopPet && typeof data.visible === 'boolean' ? data.visible : null;
+    nativeReminders = nativeVisible === true && data.reminders === true;
+    if (nativeVisible !== null) setInlineVisible(false);
+    if (previous !== nativeReminders) notifySurface();
+    updateButton();
+  }
+
+  async function setNativeVisibility(visible) {
+    if (switching) return;
+    switching = true;
+    ++probe;
+    try {
+      const response = await fetch(BRIDGE + '/visibility', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ visible, season }),
+      });
+      if (!response.ok) throw new Error('桌宠已断开');
+      connect(await response.json());
+    } catch {
+      connect(null);
+      setInlineVisible(visible);
+    } finally { switching = false; }
+  }
+
+  const tellDesktopPet = () => fetch(BRIDGE + '/study', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status, season }), keepalive: true,
+  }).then(response => {
+    if (response.ok && !desktopPet) checkDesktopPet();
+    else if (!response.ok) connect(null);
+  }).catch(() => { if (desktopPet) checkDesktopPet(); });
+
+  async function checkDesktopPet() {
+    if (switching) return;
+    const id = ++probe;
+    try {
+      const response = await fetch(BRIDGE + '/hello', { cache: 'no-store' });
+      const data = response.ok ? await response.json() : null;
+      if (id !== probe) return;
+      connect(data);
+      if (desktopPet && data.status === 'idle' && data.season !== season) tellDesktopPet();
+    } catch { if (id === probe) connect(null); }
+  }
+
+  summon.addEventListener('click', () => {
+    if (nativeVisible !== null) setNativeVisibility(!nativeVisible);
+    else setInlineVisible(pet.hidden);
+  });
+  updatePet();
   checkDesktopPet();
+  window.addEventListener('focus', checkDesktopPet);
+  summon.addEventListener('pointerenter', checkDesktopPet);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkDesktopPet(); });
   window.addEventListener('pagehide', () => { if (desktopPet && status !== 'idle') { status = 'idle'; tellDesktopPet(); } });
 
-  // 开始学习的那一下自动请小企鹅出来（捕获阶段，确保仍在这次点击里）。
   document.getElementById('toggle').addEventListener('click', () => {
-    if (status !== 'running' && status !== 'paused' && !desktopPet) openPip();
+    if (status !== 'idle') return;
+    if (nativeVisible === false) setNativeVisibility(true);
+    else if (!desktopPet) setInlineVisible(true);
   }, true);
 
   function sync(previous) {
-    // 学习中每 30 秒报一次平安，App 迟一点打开也能跟上；网页关掉后 App 会自动结束陪伴。
     if (desktopPet || status !== 'idle') tellDesktopPet();
     clearInterval(heartbeat);
     if (status !== 'idle') heartbeat = setInterval(tellDesktopPet, 30000);
-    if (status === 'idle') { pipWindow?.close(); return; }
-    if (pipWindow) applyPose(previous);
+    if (status !== 'running') away = false;
+    if (status === 'idle') setInlineVisible(false);
+    else if (!pet.hidden) applyPose(previous);
   }
 
-  // 离开检测（face-watch.js）：看不到你时小窗里的小企鹅也生气，回来后消气接着走。
-  const ANGRY_LOOP_START = 11;
-  document.addEventListener('face:presence', event => {
-    if (!pipWindow || status !== 'running') return;
-    if (!event.detail.present) play(reduced ? [['angry', ANGRY_LOOP_START, 47, true]] : [['angry', 0, 47, false], ['angry', ANGRY_LOOP_START, 47, true]]);
-    else play(reduced || clip !== 'angry' ? [['walk', 0, 27, true]] : [['angry', Math.min(frame, ANGRY_LOOP_START), 0, false], ['walk', 0, 27, true]]);
-    draw();
+  document.addEventListener('season:change', event => {
+    const next = event.detail.season;
+    if (!Object.hasOwn(names, next) || next === season) return;
+    season = next;
+    updatePet();
+    if (desktopPet || status !== 'idle') tellDesktopPet();
   });
-
+  document.addEventListener('face:presence', event => {
+    if (status !== 'running') return;
+    away = !event.detail.present;
+    if (pet.hidden) return;
+    applyPose(away ? 'running' : 'away');
+    say(away ? '快回来学习！' : '欢迎回来！');
+  });
   document.addEventListener('study:state', event => {
     const previous = status;
     status = event.detail.status;

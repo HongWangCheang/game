@@ -1,0 +1,152 @@
+/* 一个场景只显示一个对话，图层的空白部分不拦截拖动或画框按钮。 */
+.study-reminder {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  container-type: inline-size;
+  font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+  --rise: .8s;
+  --ink-pet: #532913;
+  --highlight: #c3541e;
+  --tint: #fff6e3;
+  --cta-top: #ff973b;
+  --cta-bottom: #e96813;
+  --hint-x: 70%;
+  --hint-y: 20%;
+}
+.study-reminder[data-kind="rest"] { --rise: 1.02s; }
+.study-reminder[data-season="spring"] {
+  --ink-pet: #5d3445; --highlight: #c94874; --tint: #fff2f5;
+  --cta-top: #ff8baa; --cta-bottom: #d95480; --hint-x: 72%; --hint-y: 17%;
+}
+.study-reminder[data-season="summer"] {
+  --ink-pet: #164459; --highlight: #027f91; --tint: #ebfcfe;
+  --cta-top: #25c4d6; --cta-bottom: #038fa8; --hint-x: 10%; --hint-y: 43%;
+}
+.study-reminder[data-season="winter"] {
+  --ink-pet: #293d65; --highlight: #516fc8; --tint: #eef4ff;
+  --cta-top: #91b0ff; --cta-bottom: #516fcb; --hint-x: 69%; --hint-y: 25%;
+}
+.study-reminder[data-season="winter"] .reminder-spark { fill: #7898e2; }
+.study-reminder[hidden], .study-reminder [hidden], .reminder-actions:empty { display: none; }
+.study-reminder *, .study-reminder *::before { box-sizing: border-box; }
+.reminder-hint {
+  position: absolute; left: var(--hint-x); top: var(--hint-y); width: 5.2%;
+  filter: drop-shadow(0 1px 5px #bf5b179c);
+  animation: pet-signal .36s calc(var(--rise) - .27s) both;
+}
+.reminder-hint svg { display: block; width: 100%; height: auto; overflow: visible; }
+.reminder-bubble {
+  --pad: 2.2cqi;
+  position: absolute;
+  left: 3%; top: 17%;
+  width: max-content;
+  max-width: 32%;
+  padding: var(--pad) calc(var(--pad) * 1.16);
+  border-radius: 1.62em;
+  font-size: clamp(14px, 2.4cqi, 25px);
+  font-weight: 600;
+  color: var(--ink-pet);
+  text-align: left;
+  letter-spacing: .01em;
+  line-height: 1.5;
+  background: linear-gradient(154deg,#fffffff7 0%,color-mix(in srgb,var(--tint) 57%,white) 50%,var(--tint) 90%);
+  box-shadow: inset 0 0 0 1.5px #fffe, inset 0 -7px 10px #dd91530b;
+  filter: drop-shadow(0 6px 12px color-mix(in srgb,var(--ink-pet) 15%,transparent)) drop-shadow(0 1px 3px #16234212);
+  pointer-events: auto;
+  transform-origin: 100% 68%;
+  animation: pet-speech .42s both;
+}
+.reminder-tip {
+  position: absolute; width: 1.55em; height: 1.58em; top: 47%; right: -1.32em;
+  fill: var(--tint); pointer-events: none;
+}
+.reminder-line span { white-space: nowrap; }
+.reminder-line b { color: var(--highlight); font-weight: 650; white-space: nowrap; }
+.reminder-spark { width: 1.45em; height: 1.45em; vertical-align: -.24em; }
+.reminder-actions { display: flex; align-items: center; gap: .78em; margin-top: .6em; }
+.reminder-actions button {
+  appearance: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+  font: inherit; font-size: max(.84em, 13px); line-height: 1; white-space: nowrap;
+  height: max(2.3em, 32px); padding: 0 1em; gap: .36em; border-radius: 99px;
+  color: white; border: 1px solid #fff3;
+  background: linear-gradient(var(--cta-top),var(--cta-bottom));
+  box-shadow: 0 3px 8px color-mix(in srgb,var(--cta-bottom) 21%,transparent), inset 0 1px 1.5px #fff6;
+}
+.reminder-actions button svg { width: 1.08em; height: 1.08em; }
+.reminder-actions button[data-action="later"] {
+  padding: 0; border: none; background: transparent; box-shadow: none;
+  font-size: max(.79em, 12px); font-weight: 500; color: var(--ink-pet);
+}
+.reminder-actions button:hover { filter: brightness(1.05) saturate(1.12); }
+.reminder-actions button:focus-visible { outline: 2px solid var(--highlight); outline-offset: 3px; }
+.reminder-actions button:active { transform: scale(.96); }
+.study-reminder.answered .reminder-bubble { animation: pet-thanks .34s both; pointer-events: none; }
+.reminder-star {
+  position: absolute; left: 20%; top: 30%; font-size: clamp(16px,2.4cqi,27px);
+  color: #ffca3c; text-shadow: 0 1px 2px #8d5a1b66; animation: pet-star .89s both;
+}
+.reminder-star:nth-child(odd) { color: #fff8f1; }
+.study-reminder:not(.is-small)[data-season="spring"] .reminder-bubble {
+  left: 1.9%; top: 10%; --pad: 1.65cqi; max-width: 26.5%; font-size: clamp(14px, 2.26cqi, 25px);
+}
+.study-reminder:not(.is-small)[data-season="spring"] .reminder-actions { gap: .44em; }
+.study-reminder:not(.is-small)[data-season="spring"] .reminder-tip { width: 1.2em; right: -.96em; }
+.study-reminder:not(.is-small)[data-season="spring"] .reminder-actions button:first-child { padding: 0 .65em; }
+.study-reminder:not(.is-small)[data-season="summer"] .reminder-bubble {
+  left: 5%; top: 5%; max-width: 42%; transform-origin: 56% 100%;
+}
+.study-reminder:not(.is-small)[data-season="summer"] .reminder-tip {
+  top: auto; bottom: -1.13em; left: 54%; transform: rotate(71deg);
+}
+.study-reminder:not(.is-small)[data-season="winter"] .reminder-bubble {
+  left: 2.8%; top: 8%; max-width: 31%; font-size: clamp(14px, 2.2cqi, 23px);
+}
+/* 透明桌宠的气泡独立于画布，移动或改变屏幕大小时只重算气泡位置。 */
+.study-reminder.is-small { --hint-x: 210px; --hint-y: 188px; }
+.is-small .reminder-hint { width: 24px; }
+.is-small .reminder-bubble {
+  left: var(--bubble-left, 15px); bottom: var(--bubble-bottom, 185px); top: auto;
+  --pad: 15px; max-width: 244px; min-width: 200px; font-size: 16px;
+  transform-origin: var(--tip-x, 50%) 100%;
+}
+.is-small .reminder-tip {
+  top: auto; left: var(--tip-x,50%); right: auto; bottom: -1.13em;
+  transform: translateX(-50%) rotate(71deg);
+}
+.is-small.tip-up .reminder-bubble { transform-origin: var(--tip-x, 50%) 0; }
+.is-small.tip-up .reminder-tip { top: -1.14em; bottom: auto; transform: translateX(-50%) rotate(-92deg); }
+.is-small.tip-side .reminder-bubble { transform-origin: 100% 50%; }
+.is-small.tip-side .reminder-tip { top: 42%; bottom: auto; right: -1.32em; left: auto; transform: none; }
+@container (max-width: 690px) {
+  .study-reminder:not(.is-small) .reminder-actions { gap: .5em; }
+  .study-reminder:not(.is-small) .reminder-actions button:first-child { padding: 0 .64em; }
+  .study-reminder:not(.is-small)[data-season="spring"] .reminder-bubble { max-width: 27.5%; left: 1.6%; }
+  .study-reminder:not(.is-small)[data-season="spring"] .reminder-tip { right: -.94em; width: 1.18em; }
+  .study-reminder:not(.is-small)[data-season="summer"] .reminder-bubble { top: 3%; }
+}
+@container (max-width: 625px) {
+  .study-reminder:not(.is-small)[data-season] .reminder-bubble {
+    left: 3%; bottom: 4%; top: auto; --pad: 10px; font-size: 14px; max-width: 72%;
+    transform-origin: 70% 0; line-height: 1.36; border-radius: 20px;
+  }
+  .study-reminder:not(.is-small)[data-season] .reminder-tip {
+    top: -1.08em; left: 67%; bottom: auto; transform: rotate(-90deg); height: 1.5em; width: 1.45em;
+  }
+  .study-reminder:not(.is-small)[data-season="summer"] .reminder-bubble {
+    bottom: auto; top: 3%; left: auto; right: 3%; transform-origin: 20% 100%;
+  }
+  .study-reminder:not(.is-small)[data-season="summer"] .reminder-tip {
+    top: auto; left: 7%; bottom: -1.12em; transform: rotate(109deg);
+  }
+  .study-reminder:not(.is-small) .reminder-actions { margin-top: 5px; gap: 12px; }
+}
+@keyframes pet-signal { from { opacity: 0; transform: scale(.1); } 75% { transform: scale(1.1); } to { opacity: 1; transform: scale(1); } }
+@keyframes pet-speech { from { opacity: 0; transform: translateY(7%) scale(.2); } 65% { opacity: 1; transform: scale(1.04); } to { transform: none; } }
+@keyframes pet-star { from { opacity: 0; transform: scale(.3); } 35% { opacity: 1; } to { opacity: 0; transform: translate(var(--dx),var(--dy)) rotate(80deg); } }
+@keyframes pet-thanks { from { opacity: .3; transform: scale(.88); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .study-reminder .reminder-bubble, .study-reminder.answered .reminder-bubble, .study-reminder .reminder-hint { animation: none; }
+}
+

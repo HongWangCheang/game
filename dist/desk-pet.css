@@ -1,0 +1,52 @@
+/* 页内桌宠只显示透明动画。拖动后仍限制在可见区域内。 */
+.desk-pet {
+  --pet-size: clamp(110px, max(9vw, (100vw - 136svh) / 2 - 12px), 180px);
+  position: fixed;
+  left: clamp(0px, var(--pet-x, 100% - var(--pet-size) - 6px), 100% - var(--pet-size));
+  top: clamp(0px, var(--pet-y, 100% - var(--pet-size) - 6px), 100% - var(--pet-size));
+  width: var(--pet-size);
+  aspect-ratio: 1;
+  z-index: 10;
+  user-select: none;
+  -webkit-user-select: none;
+  pointer-events: none;
+}
+@media (max-width: 950px) {
+  .desk-pet {
+    --pet-size: min(22vw, var(--heading-height), 120px);
+    --pet-y: var(--bar-height);
+  }
+}
+.desk-pet canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+  filter: drop-shadow(0 7px 7px #34222626);
+}
+.desk-pet canvas:active { cursor: grabbing; }
+.desk-pet.hop canvas { animation: pet-hop .4s ease-out; }
+@keyframes pet-hop { 40% { transform: translateY(-12px); } }
+.desk-pet-bubble {
+  color: var(--ink);
+  background: #fffc;
+  border: 1px solid #fff;
+  border-radius: 18px;
+  box-shadow: 0 3px 12px #20355715;
+  position: absolute;
+  left: 50%;
+  top: -9px;
+  white-space: nowrap;
+  padding: 5px 11px;
+  font-size: 13px;
+  line-height: 1.4;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 5px);
+  transition: opacity .25s, transform .25s;
+  z-index: 1;
+}
+.desk-pet-bubble.show { opacity: 1; transform: translate(-50%, 0); }
+@media (prefers-reduced-motion: reduce) { .desk-pet.hop canvas { animation: none; } }

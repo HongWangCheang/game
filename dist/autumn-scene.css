@@ -1,0 +1,75 @@
+.world-autumn {
+  position: absolute;
+  inset: 0;
+  display: none;
+  background: #ffedb5 center / cover no-repeat;
+}
+.forest[data-season="autumn"] .world-autumn {
+  display: block;
+  background-image: url("assets/autumn-fox-poster.webp");
+}
+.forest[data-season="autumn"][data-state="paused"] .world-autumn {
+  background-image: url("assets/autumn-fox-rest.webp");
+}
+.world-autumn canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  visibility: hidden;
+  touch-action: pan-y;
+}
+.world-autumn[data-ready="true"] canvas { visibility: visible; }
+@media (prefers-reduced-motion: no-preference) {
+  .forest:not([data-state="paused"]) .world-autumn canvas { cursor: grab; }
+  .forest:not([data-state="paused"]) .world-autumn canvas:active { cursor: grabbing; }
+}
+
+.forest[data-season="autumn"] .world-3d,
+.forest[data-season="autumn"] .scene-images,
+.forest[data-season="autumn"] #view-hint,
+.forest[data-season="autumn"]:not([data-state="paused"]) .sleep-letters {
+  display: none;
+}
+
+.forest[data-season="autumn"] .scene-shade {
+  background: linear-gradient(180deg, transparent 80%, #96612514);
+}
+.forest[data-season="autumn"] .scene-caption {
+  left: auto;
+  right: 20px;
+  bottom: 18px;
+  gap: 9px;
+  padding: 10px 16px;
+  background: #284931c9;
+  color: #fffef3;
+  backdrop-filter: blur(5px);
+  font-size: 15px;
+}
+.forest[data-season="autumn"] .scene-caption .icon { width: 22px; height: 22px; }
+@media (max-width: 1060px) {
+  .forest[data-season="autumn"] .speech {
+    left: 14px;
+    top: 14px;
+    padding: 6px 11px;
+    font-size: 12px;
+  }
+  .forest[data-season="autumn"] .scene-caption {
+    right: 12px;
+    bottom: 13px;
+    padding: 6px 10px;
+    font-size: 11px;
+    gap: 4px;
+  }
+  .forest[data-season="autumn"] .scene-caption .icon { width: 15px; height: 15px; }
+}
+@media (max-width: 432px) {
+  .forest[data-season="autumn"] .scene-caption .icon { display: none; }
+  .forest[data-season="autumn"] .scene-caption { right: 11px; bottom: 12px; padding: 6px 8px; }
+}
+@media (max-width: 379px) {
+  .forest[data-season="autumn"] .speech { left: 10px; top: 11px; font-size: 11px; padding: 5px 6px; }
+  .forest[data-season="autumn"] .scene-tools { right: 86px; top: 11px; gap: 4px; }
+  .forest[data-season="autumn"] .scene-tool { width: 30px; height: 30px; }
+  .forest[data-season="autumn"] .season-switch { right: 11px; top: 11px; padding: 4px 7px; }
+  .forest[data-season="autumn"] .scene-caption { right: 8px; bottom: 9px; padding: 4px 7px; }
+}
